@@ -7,6 +7,9 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 ### Added
 - New icon: two linked chain rings in lime and blue. Used as favicon (`/favicon.svg`), in the rail, in the docs and in the README. The page CSP now allows images from `self`.
 
+### Changed
+- Documentation screenshots use a fuller fake project: two projects (Pantry and Pantry Sync) with done, running, blocked, in-review and proposed work, decisions waiting, two agents, tests, links, milestones with dates, a shared goal and a month of agent cost. New screenshot of an issue in progress.
+
 ## [0.2.1] - 2027-01-01
 
 ### Added

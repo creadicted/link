@@ -44,4 +44,5 @@ Design brief and reference: `ref/link-design/DESIGN.md` and `reference.html`. Ru
 - `render()` rebuilds the page on every live update. Field text lives in `store.drafts` and fields need a stable `id`; open add rows and edit forms live in `store.adding` and `store.editing`, never in the DOM.
 - Pages return `{top, body, wide}`. Add a page in `pages/` and register it in `pages/index.js`.
 - Icons are Lucide (see `web/LUCIDE-LICENSE.txt`) in the sprite in `index.html`; draw them with `icon(name)`.
+- **Docs fixtures**: `e2e/fixtures/pantry.md` and `sync-api.md` (fake recipe app + its sync server) are imported by `e2e/helpers/seed.ts`, which then drives real MCP/API/hook/OTLP calls to make running, asking, review, blocked, proposed work and cost. Tests refer to issues through `ID` in `seed.ts`, not literals. Issue numbers follow file order, so adding lines in the middle renumbers: update `ID`.
 - Windows: `go test` can be blocked by security software ("Access is denied" on `link.test.exe`). Build the test binary yourself: `go test -c -o lt.exe . && ./lt.exe`.

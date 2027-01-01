@@ -2,6 +2,12 @@
 
 An issue moves through `inbox`, `ready`, `running`, `needs you` and `done` (or `dropped`).
 
+## While an agent works
+
+A running issue shows the checks that say when it is finished, the tests the agent ran, what it did so far, what it cost, and which issues it blocks. Write a note for the agent at any time; it reads it on its next step.
+
+<Shot name="17-issue-running" alt="Issue in progress" />
+
 ## Waiting for an answer
 
 When an agent is unsure it asks you one question with a recommended answer. The issue pauses until you answer.

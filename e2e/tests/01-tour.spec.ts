@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { seed } from '../helpers/seed'
+import { ID, QUESTION, seed } from '../helpers/seed'
 import { shot } from '../helpers/shot'
 
 test.describe.configure({ mode: 'serial' })
@@ -18,7 +18,7 @@ async function open(page: import('@playwright/test').Page, hash: string) {
 
 test('catch up shows what needs you', async ({ page }) => {
   await open(page, 'home')
-  await expect(page.getByText('Which privacy text should the page use?').first()).toBeVisible()
+  await expect(page.getByText(QUESTION).first()).toBeVisible()
   await shot(page, '01-catch-up')
 })
 
@@ -43,15 +43,21 @@ for (const [tab, name] of [['overview', '04-project-overview'], ['board', '05-bo
 }
 
 test('issue that waits for an answer', async ({ page }) => {
-  await open(page, 'i/PAN-5')
-  await expect(page.getByText('Which privacy text should the page use?').first()).toBeVisible()
+  await open(page, 'i/' + ID.privacy)
+  await expect(page.getByText(QUESTION).first()).toBeVisible()
   await shot(page, '10-issue-question')
 })
 
 test('issue in review', async ({ page }) => {
-  await open(page, 'i/PAN-4')
+  await open(page, 'i/' + ID.invite)
   await expect(page.getByText('Check the link opens on a phone').first()).toBeVisible()
   await shot(page, '11-issue-review')
+})
+
+test('issue in progress', async ({ page }) => {
+  await open(page, 'i/' + ID.queue)
+  await expect(page.getByText('Airplane mode on a device').first()).toBeVisible()
+  await shot(page, '17-issue-running')
 })
 
 for (const [view, name] of [['running', '12-running'], ['week', '13-this-week'], ['next', '14-up-next']] as const) {
