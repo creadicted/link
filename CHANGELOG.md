@@ -4,6 +4,11 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [0.3.2] - 2027-01-01
+
+### Fixed
+- CI: lint findings, the Windows test run, and vulnerability checks (newest Go 1.26 patch). No change to the app.
+
 ## [0.3.1] - 2027-01-01
 
 ### Added
