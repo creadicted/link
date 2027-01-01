@@ -18,7 +18,7 @@ import (
 // ready and not blocked.
 type NextQuery struct {
 	Project     string   // project key or name
-	Milestone   string   // only issues of the milestone with this name
+	Milestone   string   // only issues of the milestone with this name or code
 	Week        bool     // only issues planned for this week
 	MinPriority string   // High, Medium or Low: nothing below this
 	MaxChecks   int      // only issues with at most this many open checks (0: no limit)
@@ -126,17 +126,19 @@ func (s *State) propose(q NextQuery) ([]Proposal, Skipped, error) {
 		}
 		q.Project = p.Key
 	}
+	var wantMs []int64 // ids of the milestones q.Milestone names
 	if q.Milestone != "" {
 		known := []string{}
-		found := false
 		for _, m := range s.Milestones {
 			if q.Project != "" && m.Project != q.Project {
 				continue
 			}
-			known = append(known, m.Name)
-			found = found || strings.EqualFold(m.Name, q.Milestone)
+			known = append(known, m.Code+" "+m.Name)
+			if m.is(q.Milestone) {
+				wantMs = append(wantMs, m.ID)
+			}
 		}
-		if !found {
+		if len(wantMs) == 0 {
 			return nil, skipped, bad("There is no milestone %q. Milestones: %s.", q.Milestone, cmp.Or(strings.Join(slices.Compact(known), ", "), "none yet"))
 		}
 	}
@@ -183,7 +185,7 @@ func (s *State) propose(q NextQuery) ([]Proposal, Skipped, error) {
 		if len(i.Checks) == 0 {
 			missing = append(missing, "checks")
 		}
-		if skip[i.ID] || (q.Milestone != "" && !strings.EqualFold(i.MilestoneStr, q.Milestone)) || (q.Week && !i.Week) ||
+		if skip[i.ID] || (q.Milestone != "" && !slices.Contains(wantMs, i.Milestone)) || (q.Week && !i.Week) ||
 			(q.MinPriority != "" && priorityRank[i.Priority] > priorityRank[q.MinPriority]) || (q.MaxChecks > 0 && open > q.MaxChecks) ||
 			(q.Refined != nil && *q.Refined != (len(missing) == 0)) {
 			skipped.Filtered++

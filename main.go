@@ -513,6 +513,12 @@ func (s *State) project(key string) (*Project, error) {
 	return nil, Problem{http.StatusNotFound, fmt.Sprintf("There is no project %q. Projects: %s.", key, cmp.Or(strings.Join(keys, ", "), "none yet"))}
 }
 
+// is reports whether ref is this milestone's name or its code, ignoring case.
+func (m Milestone) is(ref string) bool {
+	return strings.EqualFold(m.Name, ref) || strings.EqualFold(m.Code, ref)
+}
+
+// milestone finds a milestone of the project by name or code (PAN-M1).
 func (s *State) milestone(project, name string) (id int64, err error) {
 	if name == "" {
 		return 0, nil
@@ -520,10 +526,10 @@ func (s *State) milestone(project, name string) (id int64, err error) {
 	names := []string{}
 	for _, m := range s.Milestones {
 		if m.Project == project {
-			if strings.EqualFold(m.Name, name) {
+			if m.is(name) {
 				return m.ID, nil
 			}
-			names = append(names, m.Name)
+			names = append(names, m.Code+" "+m.Name)
 		}
 	}
 	return 0, bad("%s has no milestone %q. Milestones: %s.", project, name, cmp.Or(strings.Join(names, ", "), "none yet"))
@@ -1524,7 +1530,7 @@ func otlpLogs(body io.Reader) ([]Request, error) {
 // --------------------------------------------------------------------- MCP
 
 const instructions = `Link holds the person's issues. Work like this:
-1. Call next_issue to see what is ready, best first, with the reasons. Pass after=<the issue you just finished> to continue related work, or max_checks for a quick task. Or use the issue the person named. Then call start_issue before you change anything.
+1. Call next_issue to see what is ready, best first, with the reasons. Pass after=<the issue you just finished> to continue related work, or max_checks for a quick task. When the person names a milestone, by name or by code such as PAN-M1, pass it as milestone (list_milestones shows them). Or use the issue the person named. Then call start_issue before you change anything.
 2. Work until every "done when" check passes. Tick checks with set_checks as they pass, only after you verified them. If the description or a check is wrong or thin, fix it with update_issue or edit_check.
 3. When a choice is the person's to make, call ask_user, then wait_for_answer. If no answer has come after a few waits, stop. The issue comes back through next_issue once they answered.
 4. When you find other work, do not start it. Call propose_issue. It waits in the person's Inbox.
@@ -1552,7 +1558,7 @@ func (a *App) mcpServer() *mcp.Server {
 
 	type nextIn struct {
 		Project     string   `json:"project,omitempty" jsonschema:"project key or name. Leave out for all projects"`
-		Milestone   string   `json:"milestone,omitempty" jsonschema:"only issues of the milestone with this name"`
+		Milestone   string   `json:"milestone,omitempty" jsonschema:"only issues of the milestone with this name or code, such as PAN-M1"`
 		Week        bool     `json:"week,omitempty" jsonschema:"true to only list issues the person planned for this week"`
 		Refined     *bool    `json:"refined,omitempty" jsonschema:"false to only list issues that are not refined yet (no description or no done-when checks), true for only refined ones. Leave out for both"`
 		MinPriority string   `json:"min_priority,omitempty" jsonschema:"High, Medium or Low. Nothing below this priority is listed"`
@@ -1564,6 +1570,59 @@ func (a *App) mcpServer() *mcp.Server {
 	tool(a, s, "next_issue", "List the issues that are ready to start, best first, each with a score and the reasons it ranks there (a decision was answered, planned this week, priority, what it unblocks, milestone due date, closeness to the issue you finished, age), and what is missing on issues that are not refined yet. Blocked issues are left out and counted in skipped. All parameters are optional.", true, func(_ context.Context, in nextIn) (any, error) {
 		return a.nextIssues(NextQuery{Project: in.Project, Milestone: in.Milestone, Week: in.Week, MinPriority: in.MinPriority,
 			MaxChecks: in.MaxChecks, Refined: in.Refined, After: in.After, Exclude: in.Exclude, Limit: in.Limit})
+	})
+
+	type milestoneOut struct {
+		Code    string `json:"code"`
+		Project string `json:"project"`
+		Name    string `json:"name"`
+		Due     string `json:"due,omitempty"`
+		Goal    string `json:"goal,omitempty"`
+		Ready   int    `json:"ready"`
+		Running int    `json:"running"`
+		Needs   int    `json:"needs"`
+		Done    int    `json:"done"`
+	}
+	type milestonesIn struct {
+		Project string `json:"project,omitempty" jsonschema:"project key or name. Leave out for all projects"`
+	}
+	tool(a, s, "list_milestones", "List milestones with their code (such as PAN-M1), name, due date, goal and how many of their issues are ready, running, waiting for the person, or done. Pass the code or the name as milestone to next_issue to work through one.", true, func(_ context.Context, in milestonesIn) (any, error) {
+		st, err := a.state()
+		if err != nil {
+			return nil, err
+		}
+		key := ""
+		if in.Project != "" {
+			p, err := st.project(in.Project)
+			if err != nil {
+				return nil, err
+			}
+			key = p.Key
+		}
+		out := []milestoneOut{}
+		for _, m := range st.Milestones {
+			if key != "" && m.Project != key {
+				continue
+			}
+			o := milestoneOut{Code: m.Code, Project: m.Project, Name: m.Name, Due: m.Due, Goal: m.Goal}
+			for _, i := range st.Issues {
+				if i.Milestone != m.ID {
+					continue
+				}
+				switch i.Status {
+				case "ready":
+					o.Ready++
+				case "running":
+					o.Running++
+				case "needs":
+					o.Needs++
+				case "done":
+					o.Done++
+				}
+			}
+			out = append(out, o)
+		}
+		return map[string]any{"milestones": out}, nil
 	})
 
 	tool(a, s, "get_issue", "Read one issue with its checks, links and history, including the person's answers.", true, func(_ context.Context, in issueArg) (any, error) {
@@ -1700,7 +1759,7 @@ func (a *App) mcpServer() *mcp.Server {
 		Title     string   `json:"title" jsonschema:"short, starts with a verb"`
 		Why       string   `json:"why" jsonschema:"why it matters, in one or two sentences"`
 		Desc      string   `json:"description,omitempty" jsonschema:"the full task body in markdown: goal, files to read first, what is out of scope"`
-		Milestone string   `json:"milestone,omitempty" jsonschema:"name of an existing milestone, if one fits"`
+		Milestone string   `json:"milestone,omitempty" jsonschema:"name or code (such as PAN-M1) of an existing milestone, if one fits"`
 		Priority  string   `json:"priority,omitempty" jsonschema:"High, Medium or Low"`
 		Checks    []string `json:"checks,omitempty" jsonschema:"how to tell that it is finished"`
 		FoundIn   string   `json:"found_in,omitempty" jsonschema:"id of the issue you were working on"`

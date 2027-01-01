@@ -703,3 +703,36 @@ func TestMilestoneCodes(t *testing.T) {
 		t.Fatalf("codes %v", got)
 	}
 }
+
+func TestMilestonesForAgents(t *testing.T) {
+	e := setup(t)
+	var out struct {
+		Milestones []struct {
+			Code, Name    string
+			Ready, Done int
+		}
+	}
+	if err := json.Unmarshal([]byte(e.tool("list_milestones", map[string]any{"project": "pan"}, false)), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Milestones) != 2 || out.Milestones[0].Code != "PAN-M1" || out.Milestones[0].Name != "Offline sync" {
+		t.Fatalf("milestones %+v", out.Milestones)
+	}
+	e.tool("list_milestones", map[string]any{"project": "nope"}, true)
+	// next_issue and propose_issue take the code as well as the name.
+	byName := e.tool("next_issue", map[string]any{"milestone": "Offline sync"}, false)
+	if byCode := e.tool("next_issue", map[string]any{"milestone": "pan-m1"}, false); byCode != byName {
+		t.Fatalf("code and name differ:\n%s\n%s", byCode, byName)
+	}
+	e.tool("next_issue", map[string]any{"milestone": "PAN-M9"}, true)
+	e.tool("propose_issue", map[string]any{"project": "PAN", "title": "Proposed into a milestone by code", "why": "test", "milestone": "PAN-M2"}, false)
+	st, err := e.app.state()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range st.Issues {
+		if i.Title == "Proposed into a milestone by code" && i.MilestoneStr != "Public beta" {
+			t.Fatalf("milestone %q", i.MilestoneStr)
+		}
+	}
+}

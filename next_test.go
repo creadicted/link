@@ -115,6 +115,7 @@ func TestNextFilters(t *testing.T) {
 		filtered    float64
 	}{
 		{"milestone", "&milestone=later", []string{"NXT-5"}, 3},
+		{"milestone code", "&milestone=nxt-m2", []string{"NXT-5"}, 3},
 		{"min priority", "&min_priority=medium", []string{"NXT-2", "NXT-3", "NXT-5"}, 1},
 		{"high only", "&min_priority=High", []string{"NXT-2"}, 3},
 		{"small", "&max_checks=1", []string{"NXT-1", "NXT-3", "NXT-5"}, 1},
@@ -151,7 +152,7 @@ func TestNextRejectsBadInput(t *testing.T) {
 			t.Errorf("%s: no error text", q)
 		}
 	}
-	if res := e.api("GET", "/api/next?project=NXT&milestone=Nowhere", nil, 400); !strings.Contains(res["error"].(string), "Soon, Later") {
+	if res := e.api("GET", "/api/next?project=NXT&milestone=Nowhere", nil, 400); !strings.Contains(res["error"].(string), "NXT-M1 Soon, NXT-M2 Later") {
 		t.Fatalf("the error should list the milestones: %v", res["error"])
 	}
 }
