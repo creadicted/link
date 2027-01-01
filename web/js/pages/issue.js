@@ -80,7 +80,8 @@ export function i(id) {
   if (!x || x.id !== id) return {body: [empty('There is no issue ' + id + '.', 'It may have been removed. Go back to the project to find it.')]};
   const save = (o, t) => call('PATCH', 'issues/' + id, o, t);
   const bright = x.ask ? hero(x, 'ask', true) : x.status === 'ready' && !blocked(x) ? hero(x, 'next', true) : null;
-  const top = h('div.top', {}, crumbProject(x.project), h('span.t3', {}, icon('chevron-right')), h('span.id.t2', {}, id), h('span.sp'),
+  const ms = x.milestoneId ? store.S.milestones.find(m => m.id === x.milestoneId) : null, sep = () => h('span.t3', {}, icon('chevron-right'));
+  const top = h('div.top', {}, crumbProject(x.project), sep(), ms ? [h('a.crumb.small', {href: '#/m/' + ms.code, title: ms.name}, icon('milestone'), ms.code + ' ' + ms.name), sep()] : null, h('span.id.t2', {}, id), h('span.sp'),
     x.status === 'ready' || x.status === 'running' ? btn('Mark as done', () => finish(x), false, 'check') : null);
   return {top, body: [h('div.two', {},
     h('div.stack.w', {},
