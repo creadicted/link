@@ -30,6 +30,13 @@ If you already have these files, merge the snippets into them.
 
 They cannot start blocked issues, accept their own proposals or mark an issue as done. Those steps are yours.
 
+## Docs
+
+Documentation is built from the app itself: Playwright tests in `e2e/` drive a real server with sample data and save screenshots, VitePress in `docs/` turns them into a site, and the `docs` workflow publishes it to GitHub Pages.
+
+    cd e2e && npm ci && npx playwright install chromium && npx playwright test
+    cd ../docs && npm ci && npm run dev
+
 ## Good to know
 
 - Link listens on 127.0.0.1 only and has no login. Any program on this computer can use it.

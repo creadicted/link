@@ -4,6 +4,10 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+### Added
+- Playwright tests (`e2e/`) that tour the app and save screenshots.
+- VitePress documentation (`docs/`) published to GitHub Pages by the `docs` workflow.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added
