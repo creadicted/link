@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Link: small issue tracker for one person and their coding agents. Go 1.26, single `main` package. `main.go` holds DB, rules, JSON API, MCP server, cost collector and the server for the web UI (the UI itself is in `web/`). `README.md` covers user-facing setup (connecting JetBrains Air, agent tools).
+
+## Commands
+
+- Build: `go build -o link .` (Windows: `go build -o link.exe .`)
+- Run: `./link` then open http://localhost:4700. Flags: `-port 4700`, `-db path/to/link.db` (default `<UserConfigDir>/link/link.db`, printed at start).
+- Makefile wraps these: `make build|run|test|vet|fmt|tidy|clean`; `make run ARGS="-port 4701"`; `make test-one T=TestAgentLoop`.
+- Test all: `go test ./...`
+- Test one: `go test -run TestAgentLoop ./...`
+- Deps: `modelcontextprotocol/go-sdk` (MCP), `modernc.org/sqlite` (pure Go, no cgo).
+
+## Architecture
+
+All Go code in `main.go`, split by `// ---- section` comments: database, state, rules, import/export, cost, MCP, HTTP, web UI (serves `web/`, at the bottom). The UI is plain files in `web/`: `index.html`, `css/` (tokens, base, layout, components), `js/` (ES modules: `app.js` router and render loop, `lib/` state and helpers, `ui/` shared pieces, `pages/` one file per page), `fonts/` (Inter). Embedded with `go:embed`, so still one binary. `make run ARGS="-web web"` serves them from disk, so edits show on reload.
+
+- **DB**: `schema` const runs on every `open()` (`CREATE ... IF NOT EXISTS`, `PRAGMA user_version = 1`). No migration framework: schema changes to existing tables need manual handling. WAL, `foreign_keys(1)`, `SetMaxOpenConns(1)` — single writer is what keeps the rules race-free.
+- **Write path**: `App.write(fn)` opens one tx, `load()`s the full `State` first, runs `fn(*Tx)`, commits, then `App.notify()` wakes SSE subscribers (`GET /api/events`) so open pages refresh. `Tx.exec` records first error and no-ops after (sticky `t.err`), so check once at end. Reads use `App.state()`.
+- **Issue rules**: statuses `inbox/ready/running/needs/done/dropped`. Transitions live in `App` methods (`start`, `ask`, `answer`, `review`, `finish`, `sort`, `setChecks`, `link`), many via `act()`. "Blocked" is derived (`ready` + open blockers), not stored. User-facing errors are `Problem{Code,Text}` via `bad()` / `conflict()`; HTTP status comes from `Code`.
+- **Three front doors, one rule set**: JSON API (`handler()`, `post[In]`, `reply`), MCP server (`mcpServer()`, `tool[In]`, mounted at `/mcp`, stateless streamable HTTP), web UI (`web/`, strict CSP: scripts, styles and fonts only from `self`, no inline script or style, no build step, no framework). New behavior goes in an `App` method; API and MCP call it.
+- **Agent limits**: agents cannot start blocked issues, accept own proposals, or mark done; those are the person's (`you` = "You").  Review steps (`steps` table, `review_steps` on `submit_for_review`) are the person's to tick, so there is no agent tool for it. Agents log tests with `record_test` (`tests` table, one row per suite, capped by `maxTests`). Keep this when adding MCP tools. `instructions` const is the prompt agents receive.
+- **tasks.md**: `importMD` turns headings into milestones, checkboxes into issues, nested checkboxes into checks, `[x]` into done and `[?]` into "ready for review" (with `review step:` lines as steps). Other lines under an issue: `blocked by:`, `started:`, `finished:`, `priority:`. Re-importing matches by title and only adds what is missing, so it is safe to repeat. Dates are written as backdated log entries (`Started work.`, `Finished work.`), and `load()` derives `startedAt`/`finishedAt` from the log, so the Timeline tab works the same for imported history and for real agent work. The Chains tab (`pages/chains.js`) lays out `blocks` links in columns. `tasksMD` exports. Link owns that file; agents must not edit it.
+- **Cost**: Claude Code posts OTLP logs; `otlpLogs` -> `addCosts`. Costs map to issues through the `sessions` table (`attach`).
+- **Security**: listens on 127.0.0.1 only, no login. `local()` middleware guards requests (`TestOnlyThisComputer`).
+- `ref/concepts.md`: Linear-style concept docs (issues, projects, milestones, cycles) kept as design reference. Not a spec for Link.
+
+## Tests
+
+`main_test.go`: `setup(t)` builds an env on a temp DB; helpers `api()`, `tool()`, `issue()` drive real HTTP and MCP calls. Add tests in that style.
+
+## Web UI
+
+Design brief and reference: `ref/link-design/DESIGN.md` and `reference.html`. Rules that matter when editing `web/`:
+
+- CSP forbids inline script and style. `h()` sets `style` through the CSSOM (`el.style.cssText`), which is allowed. Use classes, or custom properties like `--v`, for dynamic values.
+- Colour values live only in `css/tokens.css`. Lime means "needs you", pale blue "next up", blue "running", green "done".
+- One bright card (`.hero`) per screen at most. `ui/hero.js` builds it; it only plays its entrance when the issue shown changes (`store.heroSeen`).
+- `render()` rebuilds the page on every live update. Field text lives in `store.drafts` and fields need a stable `id`; open add rows and edit forms live in `store.adding` and `store.editing`, never in the DOM.
+- Pages return `{top, body, wide}`. Add a page in `pages/` and register it in `pages/index.js`.
+- Icons are Lucide (see `web/LUCIDE-LICENSE.txt`) in the sprite in `index.html`; draw them with `icon(name)`.
+- Windows: `go test` can be blocked by security software ("Access is denied" on `link.test.exe`). Build the test binary yourself: `go test -c -o lt.exe . && ./lt.exe`.
