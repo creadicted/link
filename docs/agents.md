@@ -13,6 +13,6 @@ If you already have these files, merge the snippets into them.
 
 `next_issue`, `get_issue`, `start_issue`, `set_checks`, `add_note`, `ask_user`, `wait_for_answer`, `record_test`, `submit_for_review`, `propose_issue`, `link_issues`.
 
-`next_issue` lists what is ready, best first, with a score and the reasons: a question you answered, planned this week, priority, how many issues it unblocks, how near its milestone is, how close it is to the issue the agent just finished, and age. Optional parameters: `project`, `milestone`, `week`, `min_priority`, `max_checks` (for a quick task), `after` (the issue just finished), `exclude` and `limit`. Scripts can call `GET /api/next` with the same names as a query string.
+`next_issue` lists what is ready, best first, with a score and the reasons: a question you answered, planned this week, priority, how many issues it unblocks, how near its milestone is, how close it is to the issue the agent just finished, and age. Optional parameters: `project`, `milestone`, `week`, `min_priority`, `max_checks` (for a quick task), `refined` (`false` lists issues that lack a description or "done when" checks, `true` only finished specs; each result names what is `missing`), `after` (the issue just finished), `exclude` and `limit`. Scripts can call `GET /api/next` with the same names as a query string.
 
 They cannot start blocked issues, accept their own proposals or mark an issue as done. Those steps are yours.

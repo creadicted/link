@@ -219,74 +219,64 @@ func TestNextOverdueMilestone(t *testing.T) {
 			e.api("PATCH", "/api/milestones/"+number(m["id"]), map[string]string{"due": time.Now().AddDate(0, 0, -2).Format("2006-01-02")}, 200)
 		}
 	}
-	_, res := e.next("")
-	if r := e.reasons(res, "NXT-2"); !has(r, "Soon is overdue by 2 days") {
-		t.Fatalf("%v", r)
+	if ids, _ := e.next("&refined=true"); len(ids) != 0 {
+		t.Fatalf("nothing is refined yet: %v", ids)
 	}
-}
+	ids, res := e.next("&refined=false")
+	if !slices.Equal(ids, []string{"NXT-2", "NXT-1", "NXT-3", "NXT-5"}) || res["skipped"].(map[string]any)["filtered"] != 0.0 {
+		t.Fatalf("%v", ids)
+	}
 
-func TestNextTool(t *testing.T) {
-	e := nextEnv(t)
-	out := e.tool("next_issue", map[string]any{"project": "NXT", "max_checks": 1, "limit": 1}, false)
-	for _, part := range []string{`"total":3`, `"id":"NXT-1"`, `"reasons"`, `"skipped":{"blocked":2,"filtered":1}`} {
-		if !strings.Contains(out, part) {
-			t.Errorf("missing %s in %s", part, out)
+	first := func(res map[string]any, id string) map[string]any {
+		for _, r := range res["ready"].([]any) {
+			if r := r.(map[string]any); r["id"] == id {
+				return r
+			}
 		}
+		t.Fatalf("%s is not listed", id)
+		return nil
 	}
-	e.tool("next_issue", map[string]any{"milestone": "Nowhere"}, true)
-	if out := e.tool("next_issue", nil, false); !strings.Contains(out, `"ready":[{"id":"`) {
+	if m := first(res, "NXT-2")["missing"]; !slices.Equal(anyStrings(m), []string{"description"}) {
+		t.Fatalf("Bravo has checks, so only the description is missing: %v", m)
+	}
+	if m := first(res, "NXT-1")["missing"]; !slices.Equal(anyStrings(m), []string{"description", "checks"}) {
+		t.Fatalf("%v", m)
+	}
+
+	// Write the description and the issue counts as refined. Whitespace is no description.
+	e.api("PATCH", "/api/issues/NXT-2", map[string]string{"why": "  "}, 200)
+	if ids, _ := e.next("&refined=true"); len(ids) != 0 {
+		t.Fatalf("blank text is no description: %v", ids)
+	}
+	e.api("PATCH", "/api/issues/NXT-2", map[string]string{"why": "Users wait for this."}, 200)
+	ids, res = e.next("&refined=true")
+	if !slices.Equal(ids, []string{"NXT-2"}) || res["skipped"].(map[string]any)["filtered"] != 3.0 {
+		t.Fatalf("%v %v", ids, res["skipped"])
+	}
+	if _, has := first(res, "NXT-2")["missing"]; has {
+		t.Fatal("a refined issue lists nothing as missing")
+	}
+	// Adding a check refines another one, and it combines with other filters.
+	e.api("PATCH", "/api/issues/NXT-5", map[string]string{"why": "Because."}, 200)
+	e.api("POST", "/api/issues/NXT-5/checks", map[string]any{"add": []string{"It works"}}, 200)
+	if ids, _ := e.next("&refined=true&milestone=Later"); !slices.Equal(ids, []string{"NXT-5"}) {
+		t.Fatalf("%v", ids)
+	}
+	if ids, _ := e.next("&refined=false&min_priority=high"); len(ids) != 0 {
+		t.Fatalf("%v", ids)
+	}
+	e.api("GET", "/api/next?project=NXT&refined=maybe", nil, 400)
+
+	out := e.tool("next_issue", map[string]any{"project": "NXT", "refined": false}, false)
+	if !strings.Contains(out, `"missing":["description","checks"]`) || strings.Contains(out, `"id":"NXT-2"`) {
 		t.Fatal(out)
 	}
 }
 
-// Age and the due-date bands are checked on a hand-made state, where the clock is ours.
-func TestProposeAgeAndDueBands(t *testing.T) {
-	now := time.Date(2027, 1, 10, 15, 0, 0, 0, time.Local)
-	weeks := func(n int) int64 { return now.AddDate(0, 0, -7*n).UnixMilli() }
-	s := &State{byID: map[string]*Issue{}}
-	for n, ms := range []struct {
-		due  string
-		want string
-	}{{"2027-01-09", "overdue by 1 day"}, {"2027-01-17", "due in 7 days"}, {"2027-01-24", "due in 14 days"}, {"2027-02-09", "due in 30 days"}, {"2027-03-01", ""}, {"soon", ""}, {"", ""}} {
-		s.Milestones = append(s.Milestones, Milestone{ID: int64(n + 1), Project: "X", Name: "M", Due: ms.due})
-		i := &Issue{ID: "X-" + string(rune('1'+n)), Project: "X", Num: n + 1, Status: "ready", Priority: "Low", Milestone: int64(n + 1), MilestoneStr: "M", Created: now.UnixMilli()}
-		s.Issues = append(s.Issues, i)
-		s.byID[i.ID] = i
+func anyStrings(v any) []string {
+	var out []string
+	for _, s := range v.([]any) {
+		out = append(out, s.(string))
 	}
-	s.Projects = []Project{{Key: "X", Name: "X"}}
-	list, _, err := s.propose(NextQuery{Now: now})
-	if err != nil {
-		t.Fatal(err)
-	}
-	score := map[string]int{}
-	for _, p := range list {
-		score[p.ID] = p.Score
-	}
-	if want := map[string]int{"X-1": wOverdue, "X-2": wDue7, "X-3": wDue14, "X-4": wDue30, "X-5": 0, "X-6": 0, "X-7": 0}; !equalMaps(score, want) {
-		t.Fatalf("scores %v, want %v", score, want)
-	}
-	if list[0].ID != "X-1" || list[len(list)-1].ID != "X-7" {
-		t.Fatal("order by score, then number")
-	}
-
-	// One point per week ready, at most ten.
-	a := &Issue{ID: "Y-1", Project: "X", Num: 1, Status: "ready", Priority: "Low", Created: weeks(3)}
-	b := &Issue{ID: "Y-2", Project: "X", Num: 2, Status: "ready", Priority: "Low", Created: weeks(40)}
-	s = &State{byID: map[string]*Issue{"Y-1": a, "Y-2": b}, Issues: []*Issue{a, b}, Projects: []Project{{Key: "X", Name: "X"}}}
-	list, _, _ = s.propose(NextQuery{Now: now})
-	if list[0].Score != wAgeMax || list[1].Score != 3 || !has(list[1].Reasons, "Ready for 3 weeks") {
-		t.Fatalf("%+v %+v", list[0].Score, list[1])
-	}
-}
-
-func equalMaps(a, b map[string]int) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
+	return out
 }

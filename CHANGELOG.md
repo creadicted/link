@@ -4,6 +4,11 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
+### Added
+- `refined` filter for `next_issue` and `GET /api/next`: `false` lists ready issues that are not refined yet (no description, or no "done when" checks), `true` only the refined ones. Every result that is not refined says what is `missing` (`description`, `checks`).
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

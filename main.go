@@ -1405,15 +1405,16 @@ func (a *App) mcpServer() *mcp.Server {
 		Project     string   `json:"project,omitempty" jsonschema:"project key or name. Leave out for all projects"`
 		Milestone   string   `json:"milestone,omitempty" jsonschema:"only issues of the milestone with this name"`
 		Week        bool     `json:"week,omitempty" jsonschema:"true to only list issues the person planned for this week"`
+		Refined     *bool    `json:"refined,omitempty" jsonschema:"false to only list issues that are not refined yet (no description or no done-when checks), true for only refined ones. Leave out for both"`
 		MinPriority string   `json:"min_priority,omitempty" jsonschema:"High, Medium or Low. Nothing below this priority is listed"`
 		MaxChecks   int      `json:"max_checks,omitempty" jsonschema:"only issues with at most this many open checks, for a quick task"`
 		After       string   `json:"after,omitempty" jsonschema:"id of the issue you just finished. Issues that followed from it rank higher"`
 		Exclude     []string `json:"exclude,omitempty" jsonschema:"issue ids to leave out, such as ones you already passed on"`
 		Limit       int      `json:"limit,omitempty" jsonschema:"how many to list. Defaults to 5, at most 50"`
 	}
-	tool(a, s, "next_issue", "List the issues that are ready to start, best first, each with a score and the reasons it ranks there (a decision was answered, planned this week, priority, what it unblocks, milestone due date, closeness to the issue you finished, age). Blocked issues are left out and counted in skipped. All parameters are optional.", true, func(_ context.Context, in nextIn) (any, error) {
+	tool(a, s, "next_issue", "List the issues that are ready to start, best first, each with a score and the reasons it ranks there (a decision was answered, planned this week, priority, what it unblocks, milestone due date, closeness to the issue you finished, age), and what is missing on issues that are not refined yet. Blocked issues are left out and counted in skipped. All parameters are optional.", true, func(_ context.Context, in nextIn) (any, error) {
 		return a.nextIssues(NextQuery{Project: in.Project, Milestone: in.Milestone, Week: in.Week, MinPriority: in.MinPriority,
-			MaxChecks: in.MaxChecks, After: in.After, Exclude: in.Exclude, Limit: in.Limit})
+			MaxChecks: in.MaxChecks, Refined: in.Refined, After: in.After, Exclude: in.Exclude, Limit: in.Limit})
 	})
 
 	tool(a, s, "get_issue", "Read one issue with its checks, links and history, including the person's answers.", true, func(_ context.Context, in issueArg) (any, error) {

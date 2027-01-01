@@ -22,6 +22,7 @@ type NextQuery struct {
 	Week        bool     // only issues planned for this week
 	MinPriority string   // High, Medium or Low: nothing below this
 	MaxChecks   int      // only issues with at most this many open checks (0: no limit)
+	Refined     *bool    // true: only issues with a description and "done when" checks; false: only those missing one
 	After       string   // issue just finished: prefer what follows from it
 	Exclude     []string // issue ids to leave out
 	Limit       int      // how many to return (default 5, at most 50)
@@ -36,6 +37,7 @@ type Proposal struct {
 	Unblocks   []string `json:"unblocks,omitempty"` // open issues that wait for this one
 	Due        string   `json:"due,omitempty"`      // due date of its milestone
 	OpenChecks int      `json:"openChecks"`
+	Missing    []string `json:"missing,omitempty"` // "description" and/or "checks" when the issue is not refined yet
 }
 
 // Skipped says how many ready issues were left out, and why.
@@ -174,13 +176,21 @@ func (s *State) propose(q NextQuery) ([]Proposal, Skipped, error) {
 			continue
 		}
 		open := openChecks(i)
+		var missing []string
+		if strings.TrimSpace(i.Why) == "" {
+			missing = append(missing, "description")
+		}
+		if len(i.Checks) == 0 {
+			missing = append(missing, "checks")
+		}
 		if skip[i.ID] || (q.Milestone != "" && !strings.EqualFold(i.MilestoneStr, q.Milestone)) || (q.Week && !i.Week) ||
-			(q.MinPriority != "" && priorityRank[i.Priority] > priorityRank[q.MinPriority]) || (q.MaxChecks > 0 && open > q.MaxChecks) {
+			(q.MinPriority != "" && priorityRank[i.Priority] > priorityRank[q.MinPriority]) || (q.MaxChecks > 0 && open > q.MaxChecks) ||
+			(q.Refined != nil && *q.Refined != (len(missing) == 0)) {
 			skipped.Filtered++
 			continue
 		}
 
-		p := Proposal{Issue: i, OpenChecks: open, Due: due[i.Milestone]}
+		p := Proposal{Issue: i, OpenChecks: open, Due: due[i.Milestone], Missing: missing}
 		add := func(points int, why string) {
 			if points > 0 {
 				p.Score += points
@@ -267,6 +277,13 @@ func (a *App) nextIssues(q NextQuery) (map[string]any, error) {
 func nextFromURL(v url.Values) (NextQuery, error) {
 	q := NextQuery{Project: v.Get("project"), Milestone: v.Get("milestone"), MinPriority: v.Get("min_priority"), After: v.Get("after")}
 	var err error
+	if r := v.Get("refined"); r != "" {
+		b, err := strconv.ParseBool(r)
+		if err != nil {
+			return q, bad("refined is true or false.")
+		}
+		q.Refined = &b
+	}
 	if w := v.Get("week"); w != "" {
 		if q.Week, err = strconv.ParseBool(w); err != nil {
 			return q, bad("week is true or false.")
