@@ -29,3 +29,11 @@ See [Connect an agent](/agents).
 ## 3. Catch up
 
 Whatever needs you shows first: [Catch up and inbox](/catch-up).
+
+## Light and dark
+
+Link follows your system setting. Use **Light mode** / **Dark mode** at the bottom of the left rail to switch; the choice is remembered in your browser.
+
+![Light scheme](/screenshots/17-light-catch-up.png)
+
+![Light board](/screenshots/18-light-board.png)

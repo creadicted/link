@@ -5,6 +5,7 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 ## [Unreleased]
 
 ### Added
+- Light scheme. Follows the system, with a toggle in the rail; the pick is kept in the browser.
 - Playwright tests (`e2e/`) that tour the app and save screenshots.
 - VitePress documentation (`docs/`) published to GitHub Pages by the `docs` workflow.
 

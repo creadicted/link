@@ -19,6 +19,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
+    colorScheme: 'dark', // the docs show dark unless a test picks light
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
