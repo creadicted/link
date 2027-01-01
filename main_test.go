@@ -527,8 +527,8 @@ func TestDescription(t *testing.T) {
 	e.tool("propose_issue", map[string]any{"project": "pan", "title": "Agent body", "why": "w", "description": "## Goal\nA"}, false)
 	st, _ := e.app.state()
 	md := st.tasksMD("PAN")
-	if strings.Contains(md, "Goal") {
-		t.Fatalf("tasks.md must not carry descriptions:\n%s", md)
+	if !strings.Contains(md, "- description:") || !strings.Contains(md, "    Do it") {
+		t.Fatalf("tasks.md carries descriptions:\n%s", md)
 	}
 }
 
@@ -632,5 +632,48 @@ func TestImportTaskFile(t *testing.T) {
 		if i.Title == "Guard brain" && len(i.Checks) != 2 {
 			t.Fatalf("bullets become checks: %+v", i.Checks)
 		}
+	}
+}
+
+func TestDescriptionInTasksMD(t *testing.T) {
+	e := setup(t)
+	desc := "## Goal\n\n- [ ] not a check\n# not a milestone\n  - blocked by: PAN-3\n\n```go\nx := 1\n```\n\nEnd."
+	e.api("PATCH", "/api/issues/PAN-1", map[string]string{"description": desc}, 200)
+	e.api("PATCH", "/api/issues/PAN-2", map[string]string{"description": "done one"}, 200)
+	st, _ := e.app.state()
+	md := st.tasksMD("PAN")
+	if !strings.Contains(md, "````md") {
+		t.Fatalf("fence must be longer than the code fence inside:\n%s", md)
+	}
+	// The same file again adds nothing.
+	res, err := e.app.importMD(Project{Key: "PAN"}, md)
+	if err != nil || res.Issues != 0 || res.Updated != 0 || res.Links != 0 || e.issue("PAN-1").Description != desc {
+		t.Fatalf("%+v %v", res, err)
+	}
+	// A fresh database gets the descriptions, with no extra issues, checks or links.
+	fresh := newEnv(t, func() *App {
+		a, err := open(filepath.Join(t.TempDir(), "fresh.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}())
+	if res, err := fresh.app.importMD(Project{Key: "PAN", Name: "Pantry"}, md); err != nil || res.Issues != 3 {
+		t.Fatalf("%+v %v\n%s", res, err, md)
+	}
+	if i := fresh.issue("PAN-1"); i.Description != desc || len(i.Checks) != len(e.issue("PAN-1").Checks) || len(i.BlockedBy) != len(e.issue("PAN-1").BlockedBy) {
+		t.Fatalf("%+v", i)
+	}
+	if fresh.issue("PAN-2").Description != "done one" {
+		t.Fatal("a done issue keeps its description too")
+	}
+	// An issue with a description of its own keeps it; an empty one is filled.
+	e.api("PATCH", "/api/issues/PAN-1", map[string]string{"description": ""}, 200)
+	e.api("PATCH", "/api/issues/PAN-2", map[string]string{"description": "edited"}, 200)
+	if _, err := e.app.importMD(Project{Key: "PAN"}, md); err != nil {
+		t.Fatal(err)
+	}
+	if e.issue("PAN-1").Description != desc || e.issue("PAN-2").Description != "edited" {
+		t.Fatalf("%q / %q", e.issue("PAN-1").Description, e.issue("PAN-2").Description)
 	}
 }

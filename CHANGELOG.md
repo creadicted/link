@@ -7,6 +7,7 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 ### Added
 - Issues have a markdown `description` (up to 20000 characters) next to the short `why`, and a `topic` label. The issue page renders the description (headings, lists, task boxes, code, links); the edit form and the Add issue modal have a field for it. `PATCH /api/issues/{id}`, `POST /api/issues` and `propose_issue` take `description`. An issue that has a description counts as refined. Database migration 2 adds the columns.
 - Agent tools `update_issue` (title, why, description, topic of an open issue) and `edit_check` (reword or remove a check that does not pass yet), plus `PATCH /api/issues/{id}/checks/{check}`. Status, priority and milestone stay the person's.
+- tasks.md export carries each description in an indented fenced `md` block; importing fills it only into issues without one.
 - Task files import: `POST /api/import` accepts a file that starts with a table (`| id | E3 |`, `title`, `topic`, `status`, `needs`, `milestone`) followed by sections. Sections become the description, "Done when" bullets (or sentences) become checks, `needs` becomes blocked-by links. The id and an optional `source` path are kept, importing again fills what is missing and never replaces a description you edited.
 
 ### Changed

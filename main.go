@@ -1020,6 +1020,30 @@ func (a *App) withLog(id string) (*Issue, error) {
 
 // ---------------------------------------------------------------- tasks.md
 
+// writeDescription puts a description under its issue as an indented fenced
+// block that importMD reads back. The fence is longer than any run of
+// backticks inside, so code fences in the text do not end it early.
+func writeDescription(b *strings.Builder, desc string) {
+	if desc = strings.TrimSpace(desc); desc == "" {
+		return
+	}
+	run, fence := 0, 3
+	for _, r := range desc {
+		if r == '`' {
+			run++
+			fence = max(fence, run+1)
+		} else {
+			run = 0
+		}
+	}
+	ticks := strings.Repeat("`", fence)
+	fmt.Fprintf(b, "  - description:\n    %smd\n", ticks)
+	for line := range strings.Lines(strings.ReplaceAll(desc, "\r\n", "\n")) {
+		fmt.Fprintf(b, "    %s\n", strings.TrimRight(line, "\n"))
+	}
+	fmt.Fprintf(b, "    %s\n", ticks)
+}
+
 func (s *State) tasksMD(key string) string {
 	p, err := s.project(key)
 	if err != nil {
@@ -1039,6 +1063,7 @@ func (s *State) tasksMD(key string) string {
 			}
 			mark := map[string]string{"ready": " ", "running": "~", "needs": "?", "done": "x"}[i.Status]
 			fmt.Fprintf(&b, "- [%s] %s %s\n", mark, i.ID, i.Title)
+			writeDescription(&b, i.Description)
 			if i.Status == "done" {
 				continue
 			}
@@ -1132,6 +1157,8 @@ type importItem struct {
 }
 
 var (
+	descMark = regexp.MustCompile(`(?i)^\s+[-*+]\s+description:\s*$`)
+	descOpen = regexp.MustCompile("^\\s+(`{3,})md\\s*$")
 	metaLine = regexp.MustCompile(`(?i)^(blocked by|started|finished|priority):\s*(.+)$`)
 	issueID  = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,7}-\d+$`)
 )
@@ -1173,9 +1200,29 @@ func (a *App) importMD(p Project, text string) (res Imported, err error) {
 		warn := func(f string, args ...any) { res.Warnings = append(res.Warnings, fmt.Sprintf(f, args...)) }
 		var items []*importItem
 		var cur *importItem
-		section := ""
+		section, fence, wait := "", "", false // fence: inside a description block; wait: "- description:" seen
 		for line := range strings.Lines(strings.ReplaceAll(text, "\t", "    ")) {
+			raw := strings.TrimRight(line, "\r\n")
 			line = strings.TrimRight(line, "\r\n ")
+			if fence != "" {
+				if strings.TrimSpace(line) == fence {
+					fence = ""
+				} else {
+					cur.Desc += strings.TrimPrefix(raw, "    ") + "\n"
+				}
+				continue
+			}
+			if wait {
+				wait = false
+				if m := descOpen.FindStringSubmatch(line); m != nil && cur != nil {
+					fence = m[1]
+					continue
+				}
+			}
+			if cur != nil && descMark.MatchString(line) {
+				wait = true
+				continue
+			}
 			if m := heading.FindStringSubmatch(line); m != nil {
 				cur, section = nil, clean(m[1], 80)
 				if strings.HasPrefix(line, "# ") || strings.EqualFold(section, "No milestone") {
@@ -1263,6 +1310,10 @@ func (a *App) importMD(p Project, text string) (res Imported, err error) {
 			// An issue that is already there only gets what it misses.
 			it.issue = old
 			changed := false
+			if d := strings.TrimSpace(it.Desc); d != "" && old.Description == "" {
+				t.exec(`UPDATE issues SET description = ? WHERE id = ?`, clean(d, descMax), old.ID)
+				changed = true
+			}
 			if it.mark == "?" && (old.Status == "ready" || old.Status == "done") {
 				t.toReview(old, cmp.Or(it.Why, old.Why), it.steps, it.sdone)
 				res.Reviews++
