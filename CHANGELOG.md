@@ -4,6 +4,9 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+### Added
+- New icon: two linked chain rings in lime and blue. Used as favicon (`/favicon.svg`), in the rail, in the docs and in the README. The page CSP now allows images from `self`.
+
 ## [0.2.1] - 2027-01-01
 
 ### Added

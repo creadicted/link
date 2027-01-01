@@ -448,3 +448,28 @@ func TestImportReviewDates(t *testing.T) {
 		t.Fatalf("%+v", i)
 	}
 }
+
+func TestFavicon(t *testing.T) {
+	e := setup(t)
+	res, err := http.Get(e.srv.URL + "/favicon.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/svg+xml" || !strings.Contains(string(body), "<svg") {
+		t.Fatalf("%d %q", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	if !strings.Contains(res.Header.Get("Content-Security-Policy"), "img-src 'self'") {
+		t.Fatal("CSP does not let the page load its own icon")
+	}
+	idx, err := http.Get(e.srv.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer idx.Body.Close()
+	page, _ := io.ReadAll(idx.Body)
+	if !strings.Contains(string(page), `rel="icon" href="/favicon.svg"`) {
+		t.Fatal("index.html does not link the icon")
+	}
+}

@@ -17,7 +17,7 @@ function rail(r) {
   const cur = r[0] === 'i' && D ? 'p/' + D.project : r[0] === 'p' || r[0] === 'v' ? r[0] + '/' + r[1] : r[0];
   const item = (to, name, label, n, cls) => h('a', {href: '#/' + to, 'aria-current': cur === to ? 'page' : null}, icon(name), h('span.name', {}, label), n ? h('span.count.num' + (cls ? '.' + cls : ''), {}, n) : null);
   const needs = S.issues.filter(has('needs')).length, inbox = S.issues.filter(has('inbox')).length;
-  return [h('a.brand', {href: '#/home'}, h('span.mark', {}, icon('link-2')), 'Link'),
+  return [h('a.brand', {href: '#/home'}, h('span.mark', {}, icon('chain')), 'Link'),
     h('nav.nav', {'aria-label': 'Main'}, item('home', 'house', 'Catch up', needs, 'hot'), item('inbox', 'inbox', 'Inbox', inbox), item('projects', 'layout-grid', 'Projects'), item('plan', 'milestone', 'Plan')),
     S.projects.length ? h('nav.nav', {'aria-label': 'Projects'}, h('p', {}, 'Projects'), S.projects.map(p => {
       const open = of(p.key).filter(i => i.status !== 'done').length;

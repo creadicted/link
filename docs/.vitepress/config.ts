@@ -1,12 +1,16 @@
 import { defineConfig } from 'vitepress'
 
 // GitHub Pages serves the project at /<repo>/. Override with DOCS_BASE for other hosts.
+const base = process.env.DOCS_BASE ?? '/link/'
+
 export default defineConfig({
   title: 'Link',
   description: 'A small issue tracker for one person and their coding agents',
-  base: process.env.DOCS_BASE ?? '/link/',
+  base,
   cleanUrls: true,
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: base + 'favicon.svg' }]],
   themeConfig: {
+    logo: '/favicon.svg',
     nav: [
       { text: 'Guide', link: '/getting-started' },
       { text: 'GitHub', link: 'https://github.com/creadicted/link' },

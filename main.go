@@ -1598,6 +1598,7 @@ func (a *App) handler() http.Handler {
 	m.HandleFunc("GET /css/{name}", serveWeb)
 	m.HandleFunc("GET /js/{name...}", serveWeb)
 	m.HandleFunc("GET /fonts/{name}", serveWeb)
+	m.HandleFunc("GET /favicon.svg", serveWeb)
 	srv := a.mcpServer()
 	m.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 
@@ -1903,13 +1904,14 @@ func assets() fs.FS {
 }
 
 // The page and everything it loads come from this server. No inline script or style.
-const csp = "default-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+const csp = "default-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 var types = map[string]string{
 	".html":  "text/html; charset=utf-8",
 	".css":   "text/css; charset=utf-8",
 	".js":    "text/javascript; charset=utf-8",
 	".woff2": "font/woff2",
+	".svg":   "image/svg+xml",
 	".txt":   "text/plain; charset=utf-8",
 }
 
@@ -1921,7 +1923,7 @@ func serveWeb(w http.ResponseWriter, r *http.Request) {
 	}
 	ext := filepath.Ext(name)
 	top, _, _ := strings.Cut(name, "/")
-	if types[ext] == "" || (top != "index.html" && top != "css" && top != "js" && top != "fonts") || strings.Contains(name, "..") {
+	if types[ext] == "" || (top != "index.html" && top != "favicon.svg" && top != "css" && top != "js" && top != "fonts") || strings.Contains(name, "..") {
 		http.NotFound(w, r)
 		return
 	}

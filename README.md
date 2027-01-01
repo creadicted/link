@@ -1,3 +1,5 @@
+<img src="web/favicon.svg" alt="" width="56" align="right">
+
 # Link
 
 A small issue tracker for one person and their coding agents. Agents claim work, ask when stuck and hand in for review. You decide.
