@@ -4,6 +4,8 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
 ### Added
 - Agents can work through one milestone: `next_issue`, `GET /api/next` and `propose_issue` take a milestone name or its code (`PAN-M1`), and the new read-only tool `list_milestones` lists codes, names, due dates and issue counts. The error for an unknown milestone lists codes and names.
 - Milestone page at `#/m/LNK-M1`: name, goal, date, progress, cost, edit and delete, issues grouped by status, and an Add issue row. Reached from the milestone name on Overview and List, and from the issue page. Milestones have a per-project number and a code (`KEY-M<n>`, in `num` and `code` on `GET /api/state`); numbers are not handed out again. Database migration 3 adds `num` and numbers existing milestones in creation order.
