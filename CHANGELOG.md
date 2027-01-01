@@ -4,10 +4,17 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Added
+- `next_issue` ranks ready issues by more than priority and says why. Each result has a `score` and `reasons`: a decision you answered, planned this week, priority, how many issues it unblocks, how close its milestone is (or how overdue), closeness to the issue the agent just finished, and how long it has been ready. The answer also counts what was skipped (`blocked`, `filtered`).
+- New optional parameters for `next_issue`: `milestone`, `week`, `min_priority`, `max_checks`, `after`, `exclude`, `limit`.
+- `GET /api/next` with the same parameters as a query string (`exclude` is comma-separated).
+- Issues carry `createdAt` in the API.
 - New icon: two linked chain rings in lime and blue. Used as favicon (`/favicon.svg`), in the rail, in the docs and in the README. The page CSP now allows images from `self`.
 
 ### Changed
+- Without parameters the order is still: answered first, then this week, then priority, but issues that unblock others or sit in a milestone that is due now move up within that.
 - Documentation screenshots use a fuller fake project: two projects (Pantry and Pantry Sync) with done, running, blocked, in-review and proposed work, decisions waiting, two agents, tests, links, milestones with dates, a shared goal and a month of agent cost. New screenshot of an issue in progress.
 
 ## [0.2.1] - 2027-01-01

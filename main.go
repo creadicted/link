@@ -327,6 +327,7 @@ type Issue struct {
 	Blocks       []string  `json:"blocks,omitempty"`
 	Related      []string  `json:"related,omitempty"`
 	Cost         float64   `json:"costUsd,omitempty"`
+	Created      int64     `json:"createdAt,omitempty"`
 	StartedAt    int64     `json:"startedAt,omitempty"`  // first "Started work." in the log
 	FinishedAt   int64     `json:"finishedAt,omitempty"` // last time it was finished, approved or marked done
 	Log          []Entry   `json:"log,omitempty"`
@@ -387,7 +388,7 @@ func load(tx *sql.Tx) (*State, error) {
 	s.Issues, e = rows(tx, func(r *sql.Rows) (*Issue, error) {
 		i, opts := &Issue{}, ""
 		err := r.Scan(&i.ID, &i.Project, &i.Num, &i.Title, &i.Why, &i.Status, &i.Milestone, &i.MilestoneStr, &i.Priority, &i.Agent,
-			&i.Week, &i.Source, &i.AskKind, &i.Ask, &i.AskContext, &opts, &i.Changed, &i.ChangedAt, &i.Cost, &i.StartedAt, &i.FinishedAt)
+			&i.Week, &i.Source, &i.AskKind, &i.Ask, &i.AskContext, &opts, &i.Changed, &i.ChangedAt, &i.Cost, &i.StartedAt, &i.FinishedAt, &i.Created)
 		if err == nil {
 			err = json.Unmarshal([]byte(opts), &i.AskOptions)
 		}
@@ -397,7 +398,8 @@ func load(tx *sql.Tx) (*State, error) {
 		i.week, i.source, i.ask_kind, i.ask, i.ask_context, i.ask_options, i.changed, i.changed_at,
 		coalesce((SELECT sum(usd) FROM costs c WHERE c.issue = i.id), 0),
 		coalesce((SELECT min(at) FROM log l WHERE l.issue = i.id AND l.text = 'Started work.'), 0),
-		coalesce((SELECT max(at) FROM log l WHERE l.issue = i.id AND (l.text IN ('Finished work.', 'Marked this as done.', 'Approved.') OR l.text LIKE 'Finished: %')), 0)
+		coalesce((SELECT max(at) FROM log l WHERE l.issue = i.id AND (l.text IN ('Finished work.', 'Marked this as done.', 'Approved.') OR l.text LIKE 'Finished: %')), 0),
+		i.created
 		FROM issues i LEFT JOIN milestones m ON m.id = i.milestone ORDER BY i.project, i.num`)
 	if fail(e) {
 		return nil, err
@@ -908,28 +910,6 @@ func (s *State) reaches(from, to string, seen map[string]bool) bool {
 	return slices.ContainsFunc(s.byID[from].Blocks, func(n string) bool { return s.reaches(n, to, seen) })
 }
 
-// next lists ready, unblocked issues: answered ones first, then this week, then priority.
-func (s *State) next(project string) []*Issue {
-	rank := func(i *Issue) int {
-		r := map[string]int{"High": 0, "Medium": 1, "Low": 2}[i.Priority]
-		if !i.Week {
-			r += 10
-		}
-		if i.Changed != "Answered" && i.Changed != "Changes asked" {
-			r += 100
-		}
-		return r
-	}
-	out := []*Issue{}
-	for _, i := range s.Issues {
-		if i.Status == "ready" && !i.blocked() && (project == "" || i.Project == project) {
-			out = append(out, i)
-		}
-	}
-	slices.SortStableFunc(out, func(a, b *Issue) int { return cmp.Or(rank(a)-rank(b), a.Num-b.Num) })
-	return out
-}
-
 func (a *App) withLog(id string) (*Issue, error) {
 	tx, err := a.db.Begin()
 	if err != nil {
@@ -1395,7 +1375,7 @@ func otlpLogs(body io.Reader) ([]Request, error) {
 // --------------------------------------------------------------------- MCP
 
 const instructions = `Link holds the person's issues. Work like this:
-1. Call next_issue to see what is ready, or use the issue the person named. Then call start_issue before you change anything.
+1. Call next_issue to see what is ready, best first, with the reasons. Pass after=<the issue you just finished> to continue related work, or max_checks for a quick task. Or use the issue the person named. Then call start_issue before you change anything.
 2. Work until every "done when" check passes. Tick checks with set_checks as they pass, only after you verified them.
 3. When a choice is the person's to make, call ask_user, then wait_for_answer. If no answer has come after a few waits, stop. The issue comes back through next_issue once they answered.
 4. When you find other work, do not start it. Call propose_issue. It waits in the person's Inbox.
@@ -1422,22 +1402,18 @@ func (a *App) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "link", Title: "Link", Version: version}, &mcp.ServerOptions{Instructions: instructions})
 
 	type nextIn struct {
-		Project string `json:"project,omitempty" jsonschema:"project key or name. Leave out for all projects"`
+		Project     string   `json:"project,omitempty" jsonschema:"project key or name. Leave out for all projects"`
+		Milestone   string   `json:"milestone,omitempty" jsonschema:"only issues of the milestone with this name"`
+		Week        bool     `json:"week,omitempty" jsonschema:"true to only list issues the person planned for this week"`
+		MinPriority string   `json:"min_priority,omitempty" jsonschema:"High, Medium or Low. Nothing below this priority is listed"`
+		MaxChecks   int      `json:"max_checks,omitempty" jsonschema:"only issues with at most this many open checks, for a quick task"`
+		After       string   `json:"after,omitempty" jsonschema:"id of the issue you just finished. Issues that followed from it rank higher"`
+		Exclude     []string `json:"exclude,omitempty" jsonschema:"issue ids to leave out, such as ones you already passed on"`
+		Limit       int      `json:"limit,omitempty" jsonschema:"how many to list. Defaults to 5, at most 50"`
 	}
-	tool(a, s, "next_issue", "List the issues that are ready to start, best first. Blocked issues are left out.", true, func(_ context.Context, in nextIn) (any, error) {
-		st, err := a.state()
-		if err != nil {
-			return nil, err
-		}
-		if in.Project != "" {
-			p, err := st.project(in.Project)
-			if err != nil {
-				return nil, err
-			}
-			in.Project = p.Key
-		}
-		list := st.next(in.Project)
-		return map[string]any{"total": len(list), "ready": list[:min(5, len(list))]}, nil
+	tool(a, s, "next_issue", "List the issues that are ready to start, best first, each with a score and the reasons it ranks there (a decision was answered, planned this week, priority, what it unblocks, milestone due date, closeness to the issue you finished, age). Blocked issues are left out and counted in skipped. All parameters are optional.", true, func(_ context.Context, in nextIn) (any, error) {
+		return a.nextIssues(NextQuery{Project: in.Project, Milestone: in.Milestone, Week: in.Week, MinPriority: in.MinPriority,
+			MaxChecks: in.MaxChecks, After: in.After, Exclude: in.Exclude, Limit: in.Limit})
 	})
 
 	tool(a, s, "get_issue", "Read one issue with its checks, links and history, including the person's answers.", true, func(_ context.Context, in issueArg) (any, error) {
@@ -1616,6 +1592,7 @@ func (a *App) handler() http.Handler {
 		reply(w, map[string]any{"ok": true, "version": version}, nil)
 	})
 	m.HandleFunc("GET /api/events", a.events)
+	m.HandleFunc("GET /api/next", nextHandler(a))
 	m.HandleFunc("GET /api/issues/{id}", func(w http.ResponseWriter, r *http.Request) {
 		i, err := a.withLog(r.PathValue("id"))
 		reply(w, i, err)
