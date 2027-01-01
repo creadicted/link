@@ -1,0 +1,19 @@
+/* Inter, served from /fonts. Two files: Latin, and extended Latin. */
+@font-face{font-family:Inter;src:url(/fonts/inter-latin-ext-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:block;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB}
+@font-face{font-family:Inter;src:url(/fonts/inter-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:block;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212}
+
+/* Every colour has one meaning. Raw values live here and nowhere else.
+   lime = needs you, sky = next up, blue = running, green = done. */
+:root{
+  color-scheme:dark;
+  --ground:#08090A; --panel:#0E0F10; --card-top:#1A1B1E; --card-end:#131416; --well:#0B0C0D;
+  --hair:rgba(255,255,255,.07); --edge:rgba(255,255,255,.11); --edge-hi:rgba(255,255,255,.2);
+  --fill:rgba(255,255,255,.05); --fill-hi:rgba(255,255,255,.09);
+  --text:#F7F8F8; --text-2:#B4B7BD; --text-3:#8B9098; --ink:#08090A;
+  --lime:#E4F222; --lime-deep:#CBD91A; --lime-ink:#4A4F06;
+  --blue:#8E9BFF; --blue-fill:rgba(142,155,255,.15); --green:#5BD09A; --sky:#DCE6FF; --sky-deep:#C6D4FA; --amber:#F5B454;
+  --p-teal:#3FD0C2; --p-coral:#FF8A6B; --p-violet:#B69CFF; --p-sky:#63B8FF; --p-amber:#F5B454; --p-pink:#FF8FC0;
+  --r-s:8px; --r-m:12px; --r-l:16px;
+  --lift:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.5),0 12px 28px -16px rgba(0,0,0,.9);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
