@@ -30,6 +30,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -46,26 +47,34 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	host := flag.String("host", "127.0.0.1", "address to listen on; change only inside a container that publishes the port to 127.0.0.1")
-	port := flag.Int("port", 4700, "port to listen on")
-	path := flag.String("db", filepath.Join(dir, "link", "link.db"), "database file")
-	flag.StringVar(&webDir, "web", "", "serve the web UI from this folder instead of the built-in copy (for editing it)")
-	flag.Parse()
+	cfg, err := loadConfig(os.Args[1:], os.Getenv, dir, os.Stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+	if err != nil {
+		log.Fatalf("Link could not start: %v", err)
+	}
+	if cfg.Version {
+		fmt.Println(version)
+		return
+	}
+	webDir = cfg.Web
 
-	if err := os.MkdirAll(filepath.Dir(*path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(cfg.DB), 0o700); err != nil {
 		log.Fatal(err)
 	}
-	app, err := open(*path)
+	app, err := open(cfg.DB)
 	if err != nil {
 		log.Fatal(err)
 	}
+	app.allowed = cfg.AllowedHosts
 	defer app.db.Close()
 
-	ln, err := net.Listen("tcp", net.JoinHostPort(*host, fmt.Sprint(*port)))
+	ln, err := net.Listen("tcp", net.JoinHostPort(cfg.Host, fmt.Sprint(cfg.Port)))
 	if err != nil {
-		log.Fatalf("Link could not start: %v. If it is already running, open http://localhost:%d, or pick another port with -port.", err, *port)
+		log.Fatalf("Link could not start: %v. If it is already running, open http://localhost:%d, or pick another port with -port or LINK_PORT.", err, cfg.Port)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	srv := &http.Server{Handler: app.handler(), ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
@@ -75,7 +84,10 @@ func main() {
 		defer cancel()
 		_ = srv.Shutdown(end)
 	}()
-	fmt.Printf("Link %s\n  web       http://localhost:%d\n  agents    http://localhost:%d/mcp\n  database  %s\n", version, *port, *port, *path)
+	fmt.Printf("Link %s\n  web       http://localhost:%d\n  agents    http://localhost:%d/mcp\n  database  %s\n  listening %s\n", version, cfg.Port, cfg.Port, cfg.DB, ln.Addr())
+	if len(cfg.AllowedHosts) > 0 {
+		fmt.Printf("  also answers to %s\n", strings.Join(cfg.AllowedHosts, ", "))
+	}
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
@@ -83,71 +95,26 @@ func main() {
 
 // ---------------------------------------------------------------- database
 
-const schema = `
-CREATE TABLE IF NOT EXISTS projects (
-  key TEXT PRIMARY KEY, name TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '',
-  repo TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '', goal TEXT NOT NULL DEFAULT '',
-  created INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS milestones (
-  id INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
-  name TEXT NOT NULL, due TEXT NOT NULL DEFAULT '', goal TEXT NOT NULL DEFAULT '',
-  UNIQUE (project, name));
-CREATE TABLE IF NOT EXISTS issues (
-  id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
-  num INTEGER NOT NULL, title TEXT NOT NULL, why TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL CHECK (status IN ('inbox','ready','running','needs','done','dropped')),
-  milestone INTEGER REFERENCES milestones(id) ON DELETE SET NULL,
-  priority TEXT NOT NULL DEFAULT 'Medium' CHECK (priority IN ('High','Medium','Low')),
-  agent TEXT NOT NULL DEFAULT '', week INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '',
-  ask_kind TEXT NOT NULL DEFAULT '', ask TEXT NOT NULL DEFAULT '',
-  ask_context TEXT NOT NULL DEFAULT '', ask_options TEXT NOT NULL DEFAULT '[]',
-  changed TEXT NOT NULL DEFAULT '', changed_at INTEGER NOT NULL DEFAULT 0,
-  created INTEGER NOT NULL, UNIQUE (project, num));
-CREATE TABLE IF NOT EXISTS checks (
-  id INTEGER PRIMARY KEY, issue TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-  text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS steps (
-  id INTEGER PRIMARY KEY, issue TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-  text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS tests (
-  id INTEGER PRIMARY KEY, issue TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-  name TEXT NOT NULL, command TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
-  passed INTEGER NOT NULL, at INTEGER NOT NULL, UNIQUE (issue, name));
-CREATE TABLE IF NOT EXISTS log (
-  id INTEGER PRIMARY KEY, issue TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-  at INTEGER NOT NULL, who TEXT NOT NULL, text TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS log_issue ON log(issue);
-CREATE TABLE IF NOT EXISTS links (
-  kind TEXT NOT NULL CHECK (kind IN ('blocks','related')),
-  a TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-  b TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-  PRIMARY KEY (kind, a, b));
-CREATE TABLE IF NOT EXISTS sessions (
-  session TEXT NOT NULL, issue TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE, at INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS sessions_id ON sessions(session);
-CREATE TABLE IF NOT EXISTS costs (
-  request TEXT PRIMARY KEY, session TEXT NOT NULL, issue TEXT REFERENCES issues(id) ON DELETE SET NULL,
-  at INTEGER NOT NULL, model TEXT NOT NULL, usd REAL NOT NULL, tokens INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS costs_issue ON costs(issue);
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
-PRAGMA user_version = 1;
-`
-
 // App owns the database and tells open pages when something changed.
 type App struct {
-	db   *sql.DB
-	mu   sync.Mutex
-	subs map[chan struct{}]bool
+	db      *sql.DB
+	mu      sync.Mutex
+	allowed []string // host names besides localhost that local() lets in
+	subs    map[chan struct{}]bool
 }
 
-func open(path string) (*App, error) {
+func open(path string) (*App, error) { return openWith(path, migrations) }
+
+// openWith is open with an explicit migration list, so tests can add steps.
+func openWith(path string, list []migration) (*App, error) {
 	q := url.Values{"_pragma": {"journal_mode(WAL)", "busy_timeout(5000)", "foreign_keys(1)"}}
 	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?"+q.Encode())
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // one writer at a time keeps the rules below free of races
-	if _, err := db.Exec(schema); err != nil {
+	if err := migrate(db, path, list); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	a := &App{db: db, subs: map[chan struct{}]bool{}}
@@ -1779,7 +1746,7 @@ func (a *App) handler() http.Handler {
 		reply(w, struct{}{}, err)
 	})
 
-	return local(m)
+	return local(m, a.allowed)
 }
 
 // patch updates the listed text columns and refuses anything else.
@@ -1799,12 +1766,13 @@ func (t *Tx) patch(table, key string, id any, in, cols map[string]string) error 
 
 // local keeps other websites out. The port is only open on this computer, but a
 // page in your browser could still try to reach it.
-func local(next http.Handler) http.Handler {
+func local(next http.Handler, allowed []string) http.Handler {
 	good := func(host string) bool {
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
 		}
-		return host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host == "::1"
+		host = normHost(host)
+		return host == "localhost" || host == "127.0.0.1" || host == "::1" || slices.Contains(allowed, host)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		o := r.Header.Get("Origin")

@@ -4,6 +4,18 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+### Changed
+- Version is now 0.2.0.
+- Settings can come from environment variables (`LINK_HOST`, `LINK_PORT`, `LINK_DB`, `LINK_ALLOWED_HOSTS`, `LINK_WEB`), so an installer such as TrueNAS can set them. A flag beats a variable, a variable beats the default. Bad values stop Link at start with a message naming the setting.
+- The Docker image sets its settings with `ENV` instead of fixed flags, so they can be changed at install time.
+
+### Added
+- `-allowed-hosts` / `LINK_ALLOWED_HOSTS`: host names or IP addresses besides localhost that Link answers to. Needed to open Link by its NAS name or address.
+- `-version` flag.
+- Versioned database migrations (`migrate.go`): an existing database is upgraded in place, with a backup copy (`link.db.bak-v<n>`) first. A database from a newer Link is refused.
+- Link stops cleanly on SIGTERM.
+- CI: gofmt, vet, golangci-lint, tests on Linux and Windows, race detector, migration tests, govulncheck.
+
 ### Added
 - README header screenshot (dark and light) and links to the documentation.
 - Light scheme. Follows the system, with a toggle in the rail; the pick is kept in the browser.

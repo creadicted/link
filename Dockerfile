@@ -9,5 +9,10 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /link /link
 VOLUME /data
 EXPOSE 4700
-# Publish only to this computer: docker run -p 127.0.0.1:4700:4700 -v link-data:/data IMAGE
-ENTRYPOINT ["/link", "-host", "0.0.0.0", "-db", "/data/link.db"]
+# Settings are environment variables, so a service manager (TrueNAS, Compose) can set them
+# at install time. Listing them: docker run IMAGE -h. Flags given after the image name win.
+#   LINK_PORT           port inside the container (default 4700)
+#   LINK_ALLOWED_HOSTS  names or IPs you open Link with besides localhost, such as nas.local,192.168.1.20
+# Without LINK_ALLOWED_HOSTS, Link refuses requests that name any other host.
+ENV LINK_HOST=0.0.0.0 LINK_DB=/data/link.db
+ENTRYPOINT ["/link"]

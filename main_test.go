@@ -44,6 +44,13 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e := newEnv(t, app)
+	e.api("POST", "/api/import", map[string]any{"key": "pan", "name": "Pantry", "text": sample}, 200)
+	return e
+}
+
+// newEnv serves app over HTTP and MCP for the test.
+func newEnv(t *testing.T, app *App) *env {
 	srv := httptest.NewServer(app.handler())
 	c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	cs, err := c.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: srv.URL + "/mcp"}, nil)
@@ -52,7 +59,6 @@ func setup(t *testing.T) *env {
 	}
 	t.Cleanup(func() { cs.Close(); srv.Close(); app.db.Close() })
 	e := &env{t, app, srv, cs}
-	e.api("POST", "/api/import", map[string]any{"key": "pan", "name": "Pantry", "text": sample}, 200)
 	return e
 }
 

@@ -7,7 +7,7 @@ go build -o link .        # Windows: go build -o link.exe .
 ./link
 ```
 
-Open `http://localhost:4700`. Options: `-port 4700`, `-db path/to/link.db`. Without `-db` the database lives in your user configuration folder; the path is printed at start.
+Open `http://localhost:4700`. Settings are flags or environment variables (a flag wins): `-port` / `LINK_PORT` (4700), `-host` / `LINK_HOST` (127.0.0.1), `-db` / `LINK_DB` (user configuration folder; the path is printed at start), `-allowed-hosts` / `LINK_ALLOWED_HOSTS` (names or IPs, besides localhost, that Link answers to; needed to open it by a NAS name). `link -h` lists them.
 
 Link listens on 127.0.0.1 only and has no login. Any program on the computer can use it.
 

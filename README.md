@@ -18,7 +18,16 @@ A small issue tracker for one person and their coding agents. Agents claim work,
     go build -o link .        (Windows: go build -o link.exe .)
     ./link
 
-Open http://localhost:4700. Options: `-port 4700`, `-db path/to/link.db`. Without `-db`, the database lives in your user configuration folder; the path is printed at start.
+Open http://localhost:4700. Settings are flags or environment variables; a flag beats a variable, a variable beats the default. `-h` lists them.
+
+| Flag | Variable | Default | Meaning |
+|---|---|---|---|
+| `-port` | `LINK_PORT` | `4700` | Port to listen on. |
+| `-host` | `LINK_HOST` | `127.0.0.1` | Address to listen on. `0.0.0.0` makes Link reachable from other computers. |
+| `-db` | `LINK_DB` | user configuration folder, `link/link.db` | Database file. The path is printed at start. |
+| `-allowed-hosts` | `LINK_ALLOWED_HOSTS` | none | Comma-separated names or IPs you open Link with, besides localhost, such as `nas.local,192.168.1.20`. Link refuses any other `Host`. |
+| `-web` | `LINK_WEB` | built-in | Serve the UI from a folder, for editing it. |
+| `-version` | | | Print the version and exit. |
 
 Add an application under Projects. Paste its `tasks.md` to import it: headings become milestones, checkboxes become issues, nested checkboxes become checks. `[x]` is done, `[ ]` is ready, and `[?]` is "ready for review", with `review step: ...` lines under it for what only you can do. Under an issue, these lines carry more: `blocked by: A, B` (ids or titles), `started: 2026-12-27`, `finished: 2026-12-28 16:30`, `priority: High`. Importing again never duplicates: issues are matched by title and only get what they miss (checks, dates, links, priority, and the move to review for a `[?]` line). The reply lists what it could not use under `warnings`.
 
@@ -53,4 +62,6 @@ Documentation is built from the app itself: Playwright tests in `e2e/` drive a r
 - Link listens on 127.0.0.1 only and has no login. Any program on this computer can use it.
 - Cost is Claude Code's own estimate per request. Azure's bill has the final amount.
 - Back up by stopping Link and copying `link.db`.
-- Tests: `go test ./...`
+- Upgrades keep your data. On start, Link applies any pending schema changes to your existing database. Before that it saves a copy next to it as `link.db.bak-v<old version>`. A database from a newer Link is refused, not changed: to go back to an older image, stop Link, copy the `.bak-v<n>` file over `link.db` (and delete `link.db-wal` and `link.db-shm`).
+- Running as a service (TrueNAS, Docker): keep the database on a persistent volume mounted at `/data` (the image sets `LINK_DB=/data/link.db` and `LINK_HOST=0.0.0.0`). Set `LINK_ALLOWED_HOSTS` to the name or address you open Link with, and publish the port you like (`LINK_PORT` changes it inside the container). Link has no login, so keep it on a trusted network. Stop with SIGTERM; Link shuts down cleanly.
+- Tests: `go test ./...` (or `make check` for tests, vet and lint, as CI runs them).

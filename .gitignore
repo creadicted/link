@@ -16,3 +16,5 @@ docs/node_modules
 docs/.vitepress/dist
 docs/.vitepress/cache
 docs/public/screenshots
+*.db.bak-*
+cover.out
