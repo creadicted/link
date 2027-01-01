@@ -161,22 +161,8 @@ func apply(ctx context.Context, conn *sql.Conn, v int, m migration) (err error) 
 	if err = m.up(tx); err != nil {
 		return err
 	}
-	rows, err := tx.Query(`PRAGMA foreign_key_check`)
+	broken, err := brokenForeignKeys(tx)
 	if err != nil {
-		return err
-	}
-	var broken []string
-	for rows.Next() {
-		var table, parent string
-		var rowid sql.NullInt64
-		var fk int
-		if err = rows.Scan(&table, &rowid, &parent, &fk); err != nil {
-			rows.Close()
-			return err
-		}
-		broken = append(broken, table+"->"+parent)
-	}
-	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
 	if len(broken) > 0 {
@@ -197,4 +183,24 @@ func backup(ctx context.Context, conn *sql.Conn, path string, version int) error
 		return fmt.Errorf("back up before upgrade: %w", err)
 	}
 	return nil
+}
+
+// brokenForeignKeys lists "table->parent" for each row that points at nothing.
+func brokenForeignKeys(tx *sql.Tx) ([]string, error) {
+	rows, err := tx.Query(`PRAGMA foreign_key_check`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var broken []string
+	for rows.Next() {
+		var table, parent string
+		var rowid sql.NullInt64
+		var fk int
+		if err := rows.Scan(&table, &rowid, &parent, &fk); err != nil {
+			return nil, err
+		}
+		broken = append(broken, table+"->"+parent)
+	}
+	return broken, rows.Err()
 }

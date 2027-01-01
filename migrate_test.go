@@ -74,6 +74,9 @@ func shape(t *testing.T, db *sql.DB) []string {
 		}
 		out = append(out, typ+" "+name+": "+space.ReplaceAllString(def, " "))
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return out
 }
 
@@ -88,7 +91,11 @@ func checkHealthy(t *testing.T, db *sql.DB) {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	if rows.Next() {
+	found := rows.Next()
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if found {
 		t.Fatal("foreign_key_check found broken references")
 	}
 }
@@ -349,7 +356,8 @@ func TestBackupBeforeUpgrade(t *testing.T) {
 	if n := counts(t, bak)["issues"]; n != 7 {
 		t.Fatalf("backup has %d issues", n)
 	}
-	if _, err := bak.Query(`SELECT estimate FROM issues`); err == nil {
+	var estimate sql.NullInt64
+	if err := bak.QueryRow(`SELECT estimate FROM issues LIMIT 1`).Scan(&estimate); err == nil {
 		t.Fatal("backup already has the new column")
 	}
 	// A later upgrade writes its own backup and keeps the first.

@@ -193,7 +193,7 @@ func (a *App) write(fn func(*Tx) error) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	st, err := load(tx)
 	if err != nil {
 		return err
@@ -217,7 +217,7 @@ func (a *App) state() (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	return load(tx)
 }
 
@@ -915,7 +915,7 @@ func (a *App) withLog(id string) (*Issue, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	s, err := load(tx)
 	if err != nil {
 		return nil, err
