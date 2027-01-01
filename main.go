@@ -36,7 +36,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const version = "0.1.0"
+//go:embed VERSION
+var versionFile string
+
+var version = strings.TrimSpace(versionFile)
 
 func main() {
 	dir, err := os.UserConfigDir()
