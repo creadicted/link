@@ -6,3 +6,13 @@ lt.exe
 *.db-wal
 *.db-shm
 .idea/
+
+# e2e + docs
+e2e/node_modules
+e2e/test-results
+e2e/playwright-report
+e2e/.bin
+docs/node_modules
+docs/.vitepress/dist
+docs/.vitepress/cache
+docs/public/screenshots

@@ -5,3 +5,6 @@
 *.db*
 Dockerfile
 .dockerignore
+e2e
+docs
+node_modules
