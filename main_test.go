@@ -492,3 +492,18 @@ func TestDeleteDropped(t *testing.T) {
 		t.Fatalf("%s still exists", id)
 	}
 }
+
+func TestDropReady(t *testing.T) {
+	e := setup(t)
+	id := e.api("POST", "/api/issues", map[string]any{"project": "PAN", "title": "Drop me"}, 200)["id"].(string)
+	e.api("POST", "/api/issues/"+id+"/drop", nil, 200) // a ready issue
+	if got := e.issue(id).Status; got != "dropped" {
+		t.Fatalf("status = %s", got)
+	}
+	e.api("POST", "/api/issues/"+id+"/drop", nil, 409) // already dropped
+	e.api("DELETE", "/api/issues/"+id, nil, 200)
+
+	e.tool("start_issue", map[string]any{"issue": "pan-1"}, false)
+	e.api("POST", "/api/issues/PAN-1/drop", nil, 409) // running: not the person's to pull away
+	e.api("POST", "/api/issues/PAN-1/accept", nil, 409)  // accept stays Inbox only
+}

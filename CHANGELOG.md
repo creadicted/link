@@ -4,6 +4,9 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+### Changed
+- You can drop a ready issue or one waiting for you, not only one from the Inbox: there is a Drop button on the issue page (`POST /api/issues/{id}/drop`). A running or done issue still cannot be dropped. Drop first, then delete.
+
 ## [0.3.5] - 2027-01-01
 
 ### Added

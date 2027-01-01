@@ -826,8 +826,13 @@ func (a *App) finish(id string) (freed []string, err error) {
 
 func (a *App) sort(id string, accept bool) error {
 	return a.act(id, func(t *Tx, i *Issue) error {
-		if i.Status != "inbox" {
+		if accept && i.Status != "inbox" {
 			return conflict("%s has already been sorted.", i.ID)
+		}
+		// The person can drop an issue from the Inbox, ready or needs you. Not one an agent is
+		// working on (it would lose its issue), and not one that is done or already dropped.
+		if !accept && !slices.Contains([]string{"inbox", "ready", "needs"}, i.Status) {
+			return conflict("%s is %s. Only an inbox, ready or waiting issue can be dropped.", i.ID, i.Status)
 		}
 		status, tag, text := "dropped", "Dropped", "Dropped this."
 		if accept {
