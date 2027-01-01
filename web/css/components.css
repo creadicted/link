@@ -244,3 +244,5 @@ a.tl-row:hover .tl-name,a.tl-row:hover{background:var(--tl-hover)}
 .md a{color:inherit;text-decoration:underline}
 .md-list{padding-left:20px;display:flex;flex-direction:column;gap:4px}.md ul.md-list{list-style:disc}.md ol.md-list{list-style:decimal}
 .md-task{list-style:none;margin-left:-20px;display:flex;gap:8px;align-items:baseline}
+
+.mlink{color:inherit;text-decoration:none}.mlink:hover{text-decoration:underline}

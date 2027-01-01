@@ -5,6 +5,7 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 ## [Unreleased]
 
 ### Added
+- Milestone page at `#/m/LNK-M1`: name, goal, date, progress, cost, edit and delete, issues grouped by status, and an Add issue row. Reached from the milestone name on Overview and List, and from the issue page. Milestones have a per-project number and a code (`KEY-M<n>`, in `num` and `code` on `GET /api/state`); numbers are not handed out again. Database migration 3 adds `num` and numbers existing milestones in creation order.
 - Issues have a markdown `description` (up to 20000 characters) next to the short `why`, and a `topic` label. The issue page renders the description (headings, lists, task boxes, code, links); the edit form and the Add issue modal have a field for it. `PATCH /api/issues/{id}`, `POST /api/issues` and `propose_issue` take `description`. An issue that has a description counts as refined. Database migration 2 adds the columns.
 - Agent tools `update_issue` (title, why, description, topic of an open issue) and `edit_check` (reword or remove a check that does not pass yet), plus `PATCH /api/issues/{id}/checks/{check}`. Status, priority and milestone stay the person's.
 - tasks.md export carries each description in an indented fenced `md` block; importing fills it only into issues without one.

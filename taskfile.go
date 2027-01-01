@@ -161,7 +161,7 @@ func (a *App) importTask(p Project, text, source string) (res Imported, err erro
 			var mid int64
 			if f.milestone != "" {
 				if mid, _ = t.st.milestone(p.Key, f.milestone); mid == 0 {
-					mid = t.exec(`INSERT INTO milestones (project, name) VALUES (?,?)`, p.Key, clean(f.milestone, 80))
+					mid = t.addMilestone(p.Key, clean(f.milestone, 80), "", "")
 					res.Milestones++
 				}
 			}

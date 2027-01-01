@@ -67,6 +67,7 @@ export function nextUp(list) {
   return ready.map((i, n) => [i, n]).sort((a, b) => (b[0].week - a[0].week) || (level(b[0]) - level(a[0])) || (a[1] - b[1]))[0]?.[0] || null;
 }
 
+export const milestoneByCode = code => store.S.milestones.find(m => m.code === code);
 export const milestones = key => store.S.milestones.filter(m => m.project === key);
 export function groups(key) {
   const l = of(key), out = milestones(key).map(m => ({m, list: l.filter(i => i.milestoneId === m.id)}));

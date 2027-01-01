@@ -61,12 +61,14 @@ function links(i) {
       h('button.add', {type: 'button', onclick: () => { store.adding = 'lk-' + id; store.focus = 'lk-to'; hooks.render(); }}, icon('plus'), 'Link an issue')));
 }
 
+const mref = id => { const m = store.S.milestones.find(x => x.id === id); return m ? h('a.id.t3', {href: '#/m/' + m.code}, m.code) : null; };
+
 function props(i) {
   const id = i.id, save = (o, t) => call('PATCH', 'issues/' + id, o, t), p = proj(i.project);
   return h('dl.card.props', {},
     h('dt', {}, 'Status'), h('dd', {}, st(i), blocked(i) ? 'Blocked' : NAMES[i.status]),
     h('dt', {}, 'Priority'), h('dd', {}, pri(i), select('f-pr', 'Priority', [['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']], i.priority, v => save({priority: v}))),
-    h('dt', {}, 'Milestone'), h('dd', {}, icon('milestone'), select('f-ms', 'Milestone', [['', 'None']].concat(milestones(p.key).map(m => [m.name, m.name])), i.milestone || '', v => save({milestone: v}))),
+    h('dt', {}, 'Milestone'), h('dd', {}, icon('milestone'), select('f-ms', 'Milestone', [['', 'None']].concat(milestones(p.key).map(m => [m.name, m.name])), i.milestone || '', v => save({milestone: v})), i.milestoneId ? mref(i.milestoneId) : null),
     h('dt', {}, 'Plan'), h('dd', {}, h('label', {}, icon('calendar'), h('input', {type: 'checkbox', checked: i.week, onchange: e => save({week: String(e.target.checked)})}), 'This week')),
     i.topic ? h('dt', {}, 'Topic') : null, i.topic ? h('dd', {}, icon('tag'), i.topic) : null,
     h('dt', {}, 'Agent'), h('dd', {}, icon('bot'), i.agent || 'None yet'),

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -675,5 +676,30 @@ func TestDescriptionInTasksMD(t *testing.T) {
 	}
 	if e.issue("PAN-1").Description != desc || e.issue("PAN-2").Description != "edited" {
 		t.Fatalf("%q / %q", e.issue("PAN-1").Description, e.issue("PAN-2").Description)
+	}
+}
+
+func TestMilestoneCodes(t *testing.T) {
+	e := setup(t)
+	codes := func() []string {
+		var out []string
+		for _, m := range e.api("GET", "/api/state", nil, 200)["milestones"].([]any) {
+			out = append(out, m.(map[string]any)["code"].(string))
+		}
+		return out
+	}
+	// The import made Offline sync and Public beta.
+	if got := codes(); !reflect.DeepEqual(got, []string{"PAN-M1", "PAN-M2"}) {
+		t.Fatalf("codes %v", got)
+	}
+	e.api("POST", "/api/projects/PAN/milestones", map[string]string{"name": "Launch"}, 200)
+	if got := codes(); !reflect.DeepEqual(got, []string{"PAN-M1", "PAN-M2", "PAN-M3"}) {
+		t.Fatalf("codes %v", got)
+	}
+	// A deleted number in the middle is not handed out again.
+	e.api("DELETE", "/api/milestones/1", nil, 200)
+	e.api("POST", "/api/projects/PAN/milestones", map[string]string{"name": "Later"}, 200)
+	if got := codes(); !reflect.DeepEqual(got, []string{"PAN-M2", "PAN-M3", "PAN-M4"}) {
+		t.Fatalf("codes %v", got)
 	}
 }

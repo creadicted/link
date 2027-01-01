@@ -242,6 +242,11 @@ func (t *Tx) exec(q string, args ...any) int64 {
 	return id
 }
 
+// addMilestone inserts a milestone with the next number of its project and returns its row id.
+func (t *Tx) addMilestone(project, name, due, goal string) int64 {
+	return t.exec(`INSERT INTO milestones (project, num, name, due, goal) VALUES (?, (SELECT coalesce(max(num), 0) + 1 FROM milestones WHERE project = ?), ?,?,?)`, project, project, name, due, goal)
+}
+
 func (t *Tx) log(issue, who, text string) {
 	t.exec(`INSERT INTO log (issue, at, who, text) VALUES (?,?,?,?)`, issue, t.at, who, text)
 }
@@ -266,6 +271,8 @@ type Milestone struct {
 	ID      int64  `json:"id"`
 	Project string `json:"project"`
 	Name    string `json:"name"`
+	Num     int    `json:"num"`  // per project, never reused
+	Code    string `json:"code"` // KEY-M<num>, like LNK-M1
 	Due     string `json:"due"`
 	Goal    string `json:"goal"`
 }
@@ -382,8 +389,10 @@ func load(tx *sql.Tx) (*State, error) {
 		return nil, err
 	}
 	s.Milestones, e = rows(tx, func(r *sql.Rows) (m Milestone, err error) {
-		return m, r.Scan(&m.ID, &m.Project, &m.Name, &m.Due, &m.Goal)
-	}, `SELECT id, project, name, due, goal FROM milestones ORDER BY id`)
+		err = r.Scan(&m.ID, &m.Project, &m.Num, &m.Name, &m.Due, &m.Goal)
+		m.Code = fmt.Sprintf("%s-M%d", m.Project, m.Num)
+		return m, err
+	}, `SELECT id, project, num, name, due, goal FROM milestones ORDER BY id`)
 	if fail(e) {
 		return nil, err
 	}
@@ -1271,7 +1280,7 @@ func (a *App) importMD(p Project, text string) (res Imported, err error) {
 				var mid int64
 				if it.ms != "" {
 					if mid = ms[strings.ToLower(it.ms)]; mid == 0 {
-						mid = t.exec(`INSERT INTO milestones (project, name) VALUES (?,?)`, p.Key, it.ms)
+						mid = t.addMilestone(p.Key, it.ms, "", "")
 						ms[strings.ToLower(it.ms)] = mid
 						res.Milestones++
 					}
@@ -1816,7 +1825,7 @@ func (a *App) handler() http.Handler {
 			if _, err := t.st.milestone(p.Key, in.Name); err == nil {
 				return conflict("%s already has a milestone called %s.", p.Name, in.Name)
 			}
-			t.exec(`INSERT INTO milestones (project, name, due, goal) VALUES (?,?,?,?)`, p.Key, in.Name, clean(in.Due, 40), clean(in.Goal, 300))
+			t.addMilestone(p.Key, in.Name, clean(in.Due, 40), clean(in.Goal, 300))
 			return nil
 		}))
 	})

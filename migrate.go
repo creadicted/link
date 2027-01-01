@@ -85,6 +85,11 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 ALTER TABLE issues ADD COLUMN description TEXT NOT NULL DEFAULT '';
 ALTER TABLE issues ADD COLUMN topic TEXT NOT NULL DEFAULT '';
 `),
+	sqlStep("milestone number per project", `
+ALTER TABLE milestones ADD COLUMN num INTEGER NOT NULL DEFAULT 0;
+UPDATE milestones SET num = (SELECT count(*) FROM milestones o WHERE o.project = milestones.project AND o.id <= milestones.id);
+CREATE UNIQUE INDEX milestones_num ON milestones(project, num);
+`),
 }
 
 // rebuild replaces a table with a new definition and keeps its rows. ddl must

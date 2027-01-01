@@ -2,7 +2,7 @@
 // the pieces they share in ui/, and everything that is not DOM in lib/.
 import {h, icon} from './lib/dom.js';
 import {store, hooks} from './lib/store.js';
-import {has, of, unrefined} from './lib/model.js';
+import {has, of, unrefined, milestoneByCode} from './lib/model.js';
 import {tile} from './ui/parts.js';
 import {newIssueModal} from './ui/newissue.js';
 import {pages} from './pages/index.js';
@@ -15,7 +15,7 @@ function route() {
 
 function rail(r) {
   const S = store.S, D = store.D;
-  const cur = r[0] === 'i' && D ? 'p/' + D.project : r[0] === 'p' || r[0] === 'v' ? r[0] + '/' + r[1] : r[0];
+  const ms = r[0] === 'm' ? milestoneByCode(r[1]) : null, cur = r[0] === 'i' && D ? 'p/' + D.project : ms ? 'p/' + ms.project : r[0] === 'p' || r[0] === 'v' ? r[0] + '/' + r[1] : r[0];
   const item = (to, name, label, n, cls) => h('a', {href: '#/' + to, 'aria-current': cur === to ? 'page' : null}, icon(name), h('span.name', {}, label), n ? h('span.count.num' + (cls ? '.' + cls : ''), {}, n) : null);
   const needs = S.issues.filter(has('needs')).length, inbox = S.issues.filter(has('inbox')).length;
   return [h('a.brand', {href: '#/home'}, h('span.mark', {}, icon('chain')), 'Link'),

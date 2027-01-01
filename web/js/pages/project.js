@@ -7,6 +7,7 @@ import {hero} from '../ui/hero.js';
 import {openNewIssue} from '../ui/newissue.js';
 import {timeline} from './timeline.js';
 import {chains} from './chains.js';
+import {milestoneForm, mlink} from './milestone.js';
 
 const TABS = [['overview', 'Overview'], ['board', 'Board'], ['list', 'List'], ['workflow', 'Workflow'],['timeline', 'Timeline'], ['chains', 'Chains'], ['file', 'tasks.md']];
 
@@ -77,13 +78,11 @@ function overview(key, p, l, gs) {
   if (top || nxt) out.push(hero(top || nxt, top ? 'ask' : 'next'));
   out.push(h('section.stack', {}, h('h2.h', {}, 'Milestones'), h('div.miles', {},
     gs.map(x => h('button.card.mile', {type: 'button', 'aria-current': x === g ? 'true' : null, onclick: () => { store.pick[key] = x.m.id; hooks.render(); }},
-      h('div.between', {}, h('b.h', {}, x.m.name), x.m.due ? h('span.small.t3', {}, x.m.due) : null), seg(x.list),
+      h('div.between', {}, h('b.h', {}, x.m.name), x.m.code ? h('span.id.t3', {}, x.m.code) : null, x.m.due ? h('span.small.t3', {}, x.m.due) : null), seg(x.list),
       h('div.between.small.t2', {}, h('span', {}, progress(x.list)), sum(x.list) ? h('span.num.t3', {}, usd(sum(x.list))) : null))),
     addRow('ms-' + key, 'Add milestone', 'New milestone', t => call('POST', 'projects/' + key + '/milestones', {name: t}, 'Milestone added.'), 'mile'))));
-  out.push(h('section.stack', {}, h('div.between', {}, h('div', {}, h('h2.h', {}, m.name), m.goal ? h('p.t2', {}, m.goal) : null), m.id ? ghost('Edit milestone', 'pencil', () => toggleEdit('m' + m.id)) : null),
-    m.id && store.editing === 'm' + m.id ? edit('m' + m.id, 'milestones/' + m.id, [['name', 'Name'], ['due', 'Date, such as 30 January'], ['goal', 'What is true when it is reached']], m, () => {
-      if (confirm('Delete the milestone ' + m.name + '? Its issues stay, without a milestone.')) { store.editing = ''; call('DELETE', 'milestones/' + m.id, {}, 'Milestone deleted.'); }
-    }) : null,
+  out.push(h('section.stack', {}, h('div.between', {}, h('div', {}, h('h2.h', {}, mlink(m)), m.goal ? h('p.t2', {}, m.goal) : null), m.id ? ghost('Edit milestone', 'pencil', () => toggleEdit('m' + m.id)) : null),
+    m.id && store.editing === 'm' + m.id ? milestoneForm(m) : null,
     doneFold('o-' + key + '-' + m.id, g.list, addRow('is-' + key + '-' + m.id, 'Add issue', 'New issue', t => call('POST', 'issues', {project: key, title: t, milestone: m.id ? m.name : ''}, j => say(j.id + ' is ready.'))))));
   return out;
 }
@@ -99,7 +98,7 @@ export function p(key, tab) {
   else if (tab === 'chains') body = chains(key);
   else if (tab === 'list') {
     const shown = gs.map(g => ({m: g.m, all: g.list, list: applyFilter(g.list, key)})).filter(g => !filtered(key) || g.list.length);
-    body = [filterBar(key)].concat(shown.length ? shown.map(g => h('section.stack', {}, h('div.between', {}, h('h2.h', {}, g.m.name), h('span.small.t3', {}, progress(g.all))), doneFold('l-' + key + '-' + g.m.id, g.list))) : [h('p.t2', {}, 'No issue matches these filters.')]);
+    body = [filterBar(key)].concat(shown.length ? shown.map(g => h('section.stack', {}, h('div.between', {}, h('h2.h', {}, mlink(g.m)), h('span.small.t3', {}, progress(g.all))), doneFold('l-' + key + '-' + g.m.id, g.list))) : [h('p.t2', {}, 'No issue matches these filters.')]);
   } else if (tab === 'workflow') body = workflow(key, l);
   else if (tab === 'file') body = [h('p.t2.long-text', {}, 'A readable copy for your repository. Agents work through Link itself, so nothing depends on this file. Save it with: curl -o tasks.md ' + location.origin + '/api/projects/' + key + '/tasks.md'),
     h('div.row', {}, btn('Copy', () => copy(store.md, 'Copied.'), false, 'copy')), h('pre.code', {}, store.md)];

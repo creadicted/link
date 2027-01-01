@@ -434,3 +434,23 @@ func TestUpgradedDatabaseWorks(t *testing.T) {
 	e.api("POST", "/api/issues/PAN-4/answer", map[string]string{"text": "A"}, 200)
 	e.api("POST", "/api/import", map[string]any{"key": "pan", "name": "Pantry", "text": sample}, 200)
 }
+
+// Milestones of a version-1 database get numbers per project, in id order.
+func TestMilestoneNumbersBackfilled(t *testing.T) {
+	a, err := open(v1DB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	s, err := a.state()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codes []string
+	for _, m := range s.Milestones {
+		codes = append(codes, m.Code)
+	}
+	if want := []string{"PAN-M1", "PAN-M2"}; !reflect.DeepEqual(codes, want) {
+		t.Fatalf("codes %v, want %v", codes, want)
+	}
+}
