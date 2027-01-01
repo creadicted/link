@@ -43,7 +43,8 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	port := flag.Int("port", 4700, "port to listen on, on this computer only")
+	host := flag.String("host", "127.0.0.1", "address to listen on; change only inside a container that publishes the port to 127.0.0.1")
+	port := flag.Int("port", 4700, "port to listen on")
 	path := flag.String("db", filepath.Join(dir, "link", "link.db"), "database file")
 	flag.StringVar(&webDir, "web", "", "serve the web UI from this folder instead of the built-in copy (for editing it)")
 	flag.Parse()
@@ -57,7 +58,7 @@ func main() {
 	}
 	defer app.db.Close()
 
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	ln, err := net.Listen("tcp", net.JoinHostPort(*host, fmt.Sprint(*port)))
 	if err != nil {
 		log.Fatalf("Link could not start: %v. If it is already running, open http://localhost:%d, or pick another port with -port.", err, *port)
 	}
