@@ -2,7 +2,7 @@
 import {h, icon} from '../lib/dom.js';
 import {store, hooks} from '../lib/store.js';
 import {call, say, take, peek} from '../lib/api.js';
-import {proj, colorOf, stClass, pct, level, label, usd, has, tests, steps, testsPassed, plural} from '../lib/model.js';
+import {proj, colorOf, stClass, pct, level, label, usd, has, NAMES, groups, filtered, tests, steps, testsPassed, plural} from '../lib/model.js';
 
 export const display = (first, second) => h('h1.display', {}, first, second ? h('span', {}, second) : null);
 
@@ -71,6 +71,28 @@ export function issueRow(i, note) {
     i.costUsd ? h('span.num.t3', {}, usd(i.costUsd)) : null);
 }
 export const rows = (list, extra) => h('div.rows', {}, list.map(issueRow), extra);
+
+// doneFold: open issues as rows, done ones behind a toggle that starts closed.
+export function doneFold(id, list, extra) {
+  const open = list.filter(i => i.status !== 'done'), done = list.filter(i => i.status === 'done'), shown = store.showDone[id];
+  const toggle = done.length ? h('button.add.fold', {type: 'button', 'aria-expanded': shown ? 'true' : 'false',
+    onclick: () => { store.showDone[id] = !shown; hooks.render(); }},
+    icon(shown ? 'chevron-down' : 'chevron-right'), open.length ? done.length + ' done' : 'All ' + done.length + ' done') : null;
+  return h('div.rows', {}, open.map(issueRow), toggle, shown ? done.map(issueRow) : null, extra);
+}
+
+// filterBar: status, priority and milestone selects for one project. Values live in store.filter[key].
+export function filterBar(key) {
+  const f = store.filter[key] = store.filter[key] || {};
+  const sel = (name, label, opts) => h('select.sel', {id: 'f-' + key + '-' + name, 'aria-label': label,
+    onchange: e => { f[name] = e.target.value; hooks.render(); }},
+    h('option', {value: ''}, label), opts.map(o => h('option', {value: o[0], selected: o[0] === f[name]}, o[1])));
+  return h('div.filters', {},
+    sel('status', 'Any status', ['needs', 'running', 'ready', 'done'].map(s => [s, NAMES[s]])),
+    sel('pri', 'Any priority', ['High', 'Medium', 'Low'].map(p => [p, p])),
+    sel('ms', 'Any milestone', groups(key).map(g => [String(g.m.id), g.m.name])),
+    filtered(key) ? h('button.link', {type: 'button', onclick: () => { store.filter[key] = {}; hooks.render(); }}, icon('x'), 'Clear filters') : null);
+}
 
 const EVENTS = [[/^Check passes/, 'check', 'ok'], [/^Test passes/, 'check', 'ok'], [/^Test fails/, 'x', 'bad'], [/^Asked/, 'message-circle-question-mark', 'q'], [/^Finished/, 'git-pull-request-arrow', 'q'],
   [/^Started/, 'zap', 'b'], [/^Proposed/, 'sparkles', '']];

@@ -74,7 +74,13 @@ export function groups(key) {
   if (rest.length || !out.length) out.push({m: {id: 0, name: 'No milestone', goal: '', due: ''}, list: rest});
   return out;
 }
-export const progress = l => l.length ? l.filter(has('done')).length + ' of ' + l.length + ' done' : 'No issues yet';
+export const filterOf = key => store.filter[key] || {};
+export const filtered = key => !!Object.values(filterOf(key)).some(Boolean);
+export function applyFilter(list, key) {
+  const f = filterOf(key);
+  return list.filter(i => (!f.status || i.status === f.status) && (!f.pri || i.priority === f.pri) && (!f.ms || String(i.milestoneId || 0) === f.ms));
+}
+export const progress =l => l.length ? l.filter(has('done')).length + ' of ' + l.length + ' done' : 'No issues yet';
 
 export const tests = i => i.tests || [];
 export const steps = i => i.steps || [];

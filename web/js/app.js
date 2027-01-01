@@ -4,6 +4,7 @@ import {h, icon} from './lib/dom.js';
 import {store, hooks} from './lib/store.js';
 import {has, of, unrefined} from './lib/model.js';
 import {tile} from './ui/parts.js';
+import {newIssueModal} from './ui/newissue.js';
 import {pages} from './pages/index.js';
 import {theme, toggleTheme} from './lib/theme.js';
 
@@ -40,7 +41,7 @@ function render() {
   store.heroSeen = store.heroNow; // the bright card only enters when it is a different one
 
   document.getElementById('rail').replaceChildren(...rail(r).filter(Boolean));
-  document.getElementById('main').replaceChildren(...[page.top, h('div.page' + (page.wide ? '.wide' : ''), {}, page.body.flat(9).filter(Boolean))].filter(Boolean));
+  document.getElementById('main').replaceChildren(...[page.top, h('div.page' + (page.wide ? '.wide' : ''), {}, page.body.flat(9).filter(Boolean)), newIssueModal()].filter(Boolean));
 
   const want = store.focus || id;
   if (want) {

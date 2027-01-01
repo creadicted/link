@@ -19,6 +19,7 @@
   --main-a:#FFFFFF; --main-b:#DDDFE2; --main-hi:#fff; --main-fg:#08090A;
   --tab-a:#2A2C2F; --tab-b:#1F2023; --raise-a:#26282B; --raise-b:#1A1B1E;
   --tile-base:#101113; --menu:#17181A; --tl-name:#16171A; --tl-hover:#1D1E22; --chip-new:#CDD3FF;
+  --scrim:rgba(0,0,0,.6);
   --r-s:8px; --r-m:12px; --r-l:16px;
   --lift:inset 0 1px 0 rgb(var(--wash)/.06),0 1px 2px rgba(0,0,0,.5),0 12px 28px -16px rgba(0,0,0,.9);
   --ease:cubic-bezier(.2,.8,.2,1);
@@ -39,5 +40,6 @@
   --main-a:#2B2E34; --main-b:#0E1013; --main-hi:#2B2E34; --main-fg:#FFFFFF;
   --tab-a:#FFFFFF; --tab-b:#F3F4F6; --raise-a:#FFFFFF; --raise-b:#F3F4F6;
   --tile-base:#FFFFFF; --menu:#FFFFFF; --tl-name:#FFFFFF; --tl-hover:#F1F2F5; --chip-new:#3340B5;
+  --scrim:rgba(10,12,16,.4);
   --lift:inset 0 1px 0 rgba(255,255,255,.8),0 1px 2px rgba(10,12,16,.08),0 12px 28px -18px rgba(10,12,16,.25);
 }

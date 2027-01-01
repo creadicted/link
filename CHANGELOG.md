@@ -4,6 +4,12 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [0.3.5] - 2027-01-01
+
+### Added
+- Project header stays in view while you scroll. Its right side has an "Add issue" button that opens a modal: title, description, project, milestone, priority and "done when" checks, plus an "Open it after creating" option.
+- Search in the project header: finds any issue of the project, in any status, by id, title or description. Enter opens the first match, Escape clears.
+
 ## [0.3.4] - 2027-01-01
 
 ### Added

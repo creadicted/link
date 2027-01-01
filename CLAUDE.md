@@ -33,7 +33,7 @@ All Go code in `main.go` (plus `migrate.go` for schema migrations), split by `//
 
 ## Tracking work
 
-This repo is tracked in Link itself, project `LNK` (http://localhost:4700/#/p/LNK). Every new task that comes up in a discussion becomes a new issue in that project: create it (`POST /api/issues`, or `propose_issue` from an agent so it waits in the Inbox) instead of only doing it or mentioning it in chat. Put finished work under the milestone of its release.
+This repo is tracked in Link itself, project `LNK` (http://localhost:4700/#/p/LNK). Every new task that comes up in a discussion becomes a new issue in that project: create it (`POST /api/issues`, or `propose_issue` from an agent so it waits in the Inbox) instead of only doing it or mentioning it in chat. Create the issue before starting the work, never afterwards. Put finished work under the milestone of its release.
 
 ## Tests
 
