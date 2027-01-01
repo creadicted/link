@@ -1,6 +1,17 @@
 # Link
 
-A small issue tracker for one person and their coding agents. `main.go` holds the database, the web UI, the API and the MCP server.
+A small issue tracker for one person and their coding agents. Agents claim work, ask when stuck and hand in for review. You decide.
+
+**[Read the documentation](https://creadicted.github.io/link/)** · [Install](https://creadicted.github.io/link/install) · [Getting started](https://creadicted.github.io/link/getting-started) · [Connect an agent](https://creadicted.github.io/link/agents)
+
+<a href="https://creadicted.github.io/link/">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-light.png">
+    <img src="docs/assets/readme-dark.png" alt="Link: the catch-up screen shows what needs you, what is running and the decisions agents wait on">
+  </picture>
+</a>
+
+`main.go` holds the database, the web UI, the API and the MCP server.
 
 ## Run
 

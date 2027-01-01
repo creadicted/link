@@ -5,6 +5,7 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 ## [Unreleased]
 
 ### Added
+- README header screenshot (dark and light) and links to the documentation.
 - Light scheme. Follows the system, with a toggle in the rail; the pick is kept in the browser.
 - Playwright tests (`e2e/`) that tour the app and save screenshots.
 - Docs screenshots exist in dark and light; the site shows the one that matches its colour switch.
