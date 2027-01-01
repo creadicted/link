@@ -16,3 +16,6 @@ EXPOSE 4700
 # Without LINK_ALLOWED_HOSTS, Link refuses requests that name any other host.
 ENV LINK_HOST=0.0.0.0 LINK_DB=/data/link.db
 ENTRYPOINT ["/link"]
+# Distroless has no shell or curl, so Link checks itself: /link -healthcheck asks /api/health
+# on the configured port (LINK_PORT) and exits non-zero if the server or database fails.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/link", "-healthcheck"]

@@ -58,6 +58,13 @@ func main() {
 		fmt.Println(version)
 		return
 	}
+	if cfg.Healthcheck {
+		if err := healthcheck(cfg.Host, cfg.Port); err != nil {
+			fmt.Fprintln(os.Stderr, "unhealthy:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	webDir = cfg.Web
 
 	if err := os.MkdirAll(filepath.Dir(cfg.DB), 0o700); err != nil {
@@ -91,6 +98,29 @@ func main() {
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+}
+
+// healthcheck asks the Link listening on host:port whether it works. It runs
+// inside the same container, so it goes to the loopback address when Link
+// listens on all addresses, and sends a Host header that local() accepts.
+func healthcheck(host string, port int) error {
+	if ip := net.ParseIP(strings.Trim(host, "[]")); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	req, err := http.NewRequest("GET", "http://"+net.JoinHostPort(host, fmt.Sprint(port))+"/api/health", nil)
+	if err != nil {
+		return err
+	}
+	req.Host = "localhost"
+	res, err := (&http.Client{Timeout: 4 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("status %d", res.StatusCode)
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------- database
@@ -1574,6 +1604,15 @@ func (a *App) handler() http.Handler {
 	m.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		st, err := a.state()
 		reply(w, st, err)
+	})
+	m.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		if err := a.db.PingContext(ctx); err != nil {
+			reply(w, nil, Problem{http.StatusServiceUnavailable, "Database does not answer."})
+			return
+		}
+		reply(w, map[string]any{"ok": true, "version": version}, nil)
 	})
 	m.HandleFunc("GET /api/events", a.events)
 	m.HandleFunc("GET /api/issues/{id}", func(w http.ResponseWriter, r *http.Request) {

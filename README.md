@@ -28,6 +28,7 @@ Open http://localhost:4700. Settings are flags or environment variables; a flag 
 | `-allowed-hosts` | `LINK_ALLOWED_HOSTS` | none | Comma-separated names or IPs you open Link with, besides localhost, such as `nas.local,192.168.1.20`. Link refuses any other `Host`. |
 | `-web` | `LINK_WEB` | built-in | Serve the UI from a folder, for editing it. |
 | `-version` | | | Print the version and exit. |
+| `-healthcheck` | | | Ask a running Link if it is well and exit 0 or 1. The Docker image uses it for its health check. |
 
 Add an application under Projects. Paste its `tasks.md` to import it: headings become milestones, checkboxes become issues, nested checkboxes become checks. `[x]` is done, `[ ]` is ready, and `[?]` is "ready for review", with `review step: ...` lines under it for what only you can do. Under an issue, these lines carry more: `blocked by: A, B` (ids or titles), `started: 2026-12-27`, `finished: 2026-12-28 16:30`, `priority: High`. Importing again never duplicates: issues are matched by title and only get what they miss (checks, dates, links, priority, and the move to review for a `[?]` line). The reply lists what it could not use under `warnings`.
 

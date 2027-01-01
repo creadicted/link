@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -133,3 +134,34 @@ func TestAllowedHosts(t *testing.T) {
 }
 
 var regexpSemver = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
+func TestHealthcheck(t *testing.T) {
+	e := setup(t)
+	host, portText, _ := strings.Cut(strings.TrimPrefix(e.srv.URL, "http://"), ":")
+	port, _ := strconv.Atoi(portText)
+	res := e.api("GET", "/api/health", nil, 200)
+	if res["ok"] != true || res["version"] != version {
+		t.Fatalf("%v", res)
+	}
+	if err := healthcheck(host, port); err != nil {
+		t.Fatal(err)
+	}
+	if err := healthcheck("0.0.0.0", port); err != nil { // listening on all addresses: ask loopback
+		t.Fatal(err)
+	}
+	e.app.db.Close() // database gone: unhealthy
+	e.api("GET", "/api/health", nil, 503)
+	if err := healthcheck(host, port); err == nil {
+		t.Fatal("healthy with a closed database")
+	}
+	e.srv.Close()
+	if err := healthcheck(host, port); err == nil {
+		t.Fatal("healthy with no server")
+	}
+}
+
+func TestHealthcheckFlag(t *testing.T) {
+	if c, err := loadConfig([]string{"-healthcheck"}, envOf(map[string]string{"LINK_PORT": "8080"}), "/cfg", io.Discard); err != nil || !c.Healthcheck || c.Port != 8080 {
+		t.Fatalf("%+v, %v", c, err)
+	}
+}

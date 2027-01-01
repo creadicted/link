@@ -29,6 +29,7 @@ type config struct {
 	AllowedHosts []string
 	Web          string
 	Version      bool
+	Healthcheck  bool
 }
 
 // loadConfig reads settings from args (without the program name) and env.
@@ -53,6 +54,7 @@ func loadConfig(args []string, env func(string) string, configDir string, out io
 	fs.StringVar(&allowed, "allowed-hosts", allowed, "comma-separated host names or IP addresses, besides localhost, that Link answers to (LINK_ALLOWED_HOSTS), such as nas.local,192.168.1.20")
 	fs.StringVar(&c.Web, "web", get("LINK_WEB", ""), "serve the web UI from this folder instead of the built-in copy (LINK_WEB, for editing it)")
 	fs.BoolVar(&c.Version, "version", false, "print the version and exit")
+	fs.BoolVar(&c.Healthcheck, "healthcheck", false, "ask a running Link if it is well, exit 0 if so (for Docker HEALTHCHECK); uses the same port settings")
 	if err := fs.Parse(args); err != nil {
 		return c, err
 	}
