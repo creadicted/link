@@ -188,12 +188,12 @@ func TestNextAfterAnIssue(t *testing.T) {
 	e.api("POST", "/api/issues/NXT-1/done", nil, 200)
 
 	// Without "after", Delta (unblocked now) is Medium 15 + unblocks Foxtrot 8.
-	ids, res := e.next("")
+	_, res := e.next("")
 	if has(e.reasons(res, "NXT-4"), "waiting") {
 		t.Fatal("no reason about NXT-1 without after")
 	}
 
-	ids, res = e.next("&after=nxt-1")
+	ids, res := e.next("&after=nxt-1")
 	if r := e.reasons(res, "NXT-4"); !has(r, "Was waiting for NXT-1") {
 		t.Fatalf("Delta: %v", r)
 	}
@@ -206,7 +206,7 @@ func TestNextAfterAnIssue(t *testing.T) {
 	if slices.Contains(ids, "NXT-1") {
 		t.Fatal("the issue that was finished is not ready")
 	}
-	// Delta: Medium 15 + unblocks 8 + waiting 25 = 48, above Charlie (15+30+10 = 55)? No: Charlie stays higher.
+	// Delta scores 15 + 8 + 25 = 48, Charlie 15 + 30 + 10 = 55: Charlie stays first.
 	if slices.Index(ids, "NXT-3") > slices.Index(ids, "NXT-4") {
 		t.Fatalf("%v", ids)
 	}
