@@ -473,3 +473,22 @@ func TestFavicon(t *testing.T) {
 		t.Fatal("index.html does not link the icon")
 	}
 }
+
+func TestDeleteDropped(t *testing.T) {
+	e := setup(t)
+	e.api("DELETE", "/api/issues/PAN-1", nil, 409) // not dropped
+	e.tool("propose_issue", map[string]any{"project": "pan", "title": "Throwaway", "why": "test"}, false)
+	var id string
+	st, _ := e.app.state()
+	for _, i := range st.Issues {
+		if i.Title == "Throwaway" {
+			id = i.ID
+		}
+	}
+	e.api("POST", "/api/issues/"+id+"/drop", nil, 200)
+	e.api("DELETE", "/api/issues/"+id, nil, 200)
+	e.api("DELETE", "/api/issues/"+id, nil, 404)
+	if _, err := e.app.withLog(id); err == nil {
+		t.Fatalf("%s still exists", id)
+	}
+}

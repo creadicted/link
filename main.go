@@ -839,6 +839,18 @@ func (a *App) sort(id string, accept bool) error {
 	})
 }
 
+// remove deletes a dropped issue for good. Foreign keys cascade to its checks,
+// steps, tests, log, links and sessions; cost rows stay, unattached.
+func (a *App) remove(id string) error {
+	return a.act(id, func(t *Tx, i *Issue) error {
+		if i.Status != "dropped" {
+			return conflict("%s is %s. Only dropped issues can be deleted.", i.ID, i.Status)
+		}
+		t.exec(`DELETE FROM issues WHERE id = ?`, i.ID)
+		return nil
+	})
+}
+
 func (a *App) setChecks(id, who string, done, open []int64, add []string) error {
 	return a.act(id, func(t *Tx, i *Issue) error {
 		if i.Status == "done" || i.Status == "dropped" {
@@ -1717,6 +1729,9 @@ func (a *App) handler() http.Handler {
 	})
 	post(m, "POST /api/issues/{id}/drop", func(r *http.Request, _ struct{}) (any, error) {
 		return ok(a.sort(r.PathValue("id"), false))
+	})
+	post(m, "DELETE /api/issues/{id}", func(r *http.Request, _ struct{}) (any, error) {
+		return ok(a.remove(r.PathValue("id")))
 	})
 	post(m, "POST /api/issues/{id}/checks", func(r *http.Request, in struct {
 		Done, Open []int64

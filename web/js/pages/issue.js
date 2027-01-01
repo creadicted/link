@@ -92,5 +92,8 @@ export function i(id) {
     h('aside.stack', {}, props(x), links(x),
       h('section.card.note', {}, h('h2.h', {}, 'Note for the agent'), input('note-' + id, 'Write a note', {area: 3}),
         h('div.row', {}, btn('Save note', () => { if (peek('note-' + id)) call('POST', 'issues/' + id + '/note', {text: take('note-' + id)}, 'Saved. The agent sees it the next time it reads this issue.'); }))),
-      ['running', 'done', 'dropped'].indexOf(x.status) >= 0 ? btn('Back to ready', () => save({status: 'ready'})) : null))]};
+      ['running', 'done', 'dropped'].indexOf(x.status) >= 0 ? btn('Back to ready', () => save({status: 'ready'})) : null,
+      x.status === 'dropped' ? btn('Delete issue', () => {
+        if (confirm('Delete ' + id + ' for good? Its checks, notes and links go too.')) call('DELETE', 'issues/' + id, {}, () => { location.hash = '#/p/' + x.project; });
+      }) : null))]};
 }
