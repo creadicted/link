@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"database/sql"
 	"os"
 	"path/filepath"
@@ -119,8 +120,8 @@ CREATE TABLE issues_new (
   ask_kind TEXT NOT NULL DEFAULT '', ask TEXT NOT NULL DEFAULT '',
   ask_context TEXT NOT NULL DEFAULT '', ask_options TEXT NOT NULL DEFAULT '[]',
   changed TEXT NOT NULL DEFAULT '', changed_at INTEGER NOT NULL DEFAULT 0,
-  created INTEGER NOT NULL, estimate INTEGER NOT NULL DEFAULT 0, UNIQUE (project, num))`,
-			"id, project, num, title, why, status, milestone, priority, agent, week, source, ask_kind, ask, ask_context, ask_options, changed, changed_at, created, estimate")
+  created INTEGER NOT NULL, estimate INTEGER NOT NULL DEFAULT 0, description TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '', UNIQUE (project, num))`,
+			"id, project, num, title, why, description, topic, status, milestone, priority, agent, week, source, ask_kind, ask, ask_context, ask_options, changed, changed_at, created, estimate")
 		return err
 	}},
 }
@@ -274,16 +275,16 @@ func TestFailedMigrationRollsBack(t *testing.T) {
 	}}
 	path := v1DB(t)
 	list := append(withLater(1), boom)
-	if _, err := openWith(path, list); err == nil || !strings.Contains(err.Error(), "migration 3 (boom)") {
-		t.Fatalf("got %v, want an error naming migration 3", err)
+	if _, err := openWith(path, list); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("migration %d (boom)", len(migrations)+2)) {
+		t.Fatalf("got %v, want an error naming migration %d", err, len(migrations)+2)
 	}
 	raw, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer raw.Close()
-	if v := schemaVersion(t, raw); v != 2 {
-		t.Fatalf("version %d, want 2: the good step stays, the bad one is undone", v)
+	if v := schemaVersion(t, raw); v != len(migrations)+1 {
+		t.Fatalf("version %d, want %d: the good step stays, the bad one is undone", v, len(migrations)+1)
 	}
 	var name string
 	if err := raw.QueryRow(`SELECT name FROM projects WHERE key = 'PAN'`).Scan(&name); err != nil || name != "Pantry" {
@@ -309,7 +310,7 @@ func TestBrokenForeignKeysBlockMigration(t *testing.T) {
 	}
 	raw, _ := sql.Open("sqlite", "file:"+filepath.ToSlash(path))
 	defer raw.Close()
-	if n := counts(t, raw)["projects"]; n != 2 || schemaVersion(t, raw) != 1 {
+	if n := counts(t, raw)["projects"]; n != 2 || schemaVersion(t, raw) != len(migrations) {
 		t.Fatalf("projects %d, version %d", n, schemaVersion(t, raw))
 	}
 }
@@ -367,7 +368,7 @@ func TestBackupBeforeUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.db.Close()
-	if _, err := os.Stat(path + ".bak-v2"); err != nil {
+	if _, err := os.Stat(path + fmt.Sprintf(".bak-v%d", len(migrations)+1)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path + ".bak-v1"); err != nil {
@@ -378,6 +379,15 @@ func TestBackupBeforeUpgrade(t *testing.T) {
 func TestNoBackupWhenUpToDate(t *testing.T) {
 	path := v1DB(t)
 	a, err := open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.db.Close()
+	old, _ := filepath.Glob(path + ".bak-*")
+	for _, f := range old {
+		_ = os.Remove(f) // the upgrade from v1 wrote one
+	}
+	a, err = open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -507,3 +507,130 @@ func TestDropReady(t *testing.T) {
 	e.api("POST", "/api/issues/PAN-1/drop", nil, 409) // running: not the person's to pull away
 	e.api("POST", "/api/issues/PAN-1/accept", nil, 409)  // accept stays Inbox only
 }
+
+func TestDescription(t *testing.T) {
+	e := setup(t)
+	long := strings.Repeat("x", 6000)
+	e.api("PATCH", "/api/issues/PAN-1", map[string]string{"description": long, "topic": "sync"}, 200)
+	i := e.issue("PAN-1")
+	if len([]rune(i.Description)) != 6000 || i.Topic != "sync" || i.Why != "note about the queue" {
+		t.Fatalf("description %d topic %q why %q", len(i.Description), i.Topic, i.Why)
+	}
+	e.api("PATCH", "/api/issues/PAN-1", map[string]string{"description": strings.Repeat("y", descMax+50)}, 200)
+	if n := len([]rune(e.issue("PAN-1").Description)); n != descMax {
+		t.Fatalf("description cut to %d, want %d", n, descMax)
+	}
+	res := e.api("POST", "/api/issues", map[string]any{"project": "PAN", "title": "Body only", "description": "## Goal\nDo it", "topic": "x"}, 200)
+	if n := e.issue(res["id"].(string)); n.Description != "## Goal\nDo it" || n.Topic != "x" {
+		t.Fatalf("%+v", n)
+	}
+	e.tool("propose_issue", map[string]any{"project": "pan", "title": "Agent body", "why": "w", "description": "## Goal\nA"}, false)
+	st, _ := e.app.state()
+	md := st.tasksMD("PAN")
+	if strings.Contains(md, "Goal") {
+		t.Fatalf("tasks.md must not carry descriptions:\n%s", md)
+	}
+}
+
+func TestAgentEditsIssue(t *testing.T) {
+	e := setup(t)
+	e.tool("update_issue", map[string]any{"issue": "PAN-1", "description": "## Goal\nNew", "topic": "sync"}, false)
+	i := e.issue("PAN-1")
+	if i.Description != "## Goal\nNew" || i.Topic != "sync" || i.Why != "note about the queue" || i.Title == "" {
+		t.Fatalf("%+v", i)
+	}
+	e.tool("update_issue", map[string]any{"issue": "PAN-1"}, true)                   // nothing to change
+	e.tool("update_issue", map[string]any{"issue": "PAN-1", "title": "  "}, true)    // empty title
+	e.tool("update_issue", map[string]any{"issue": "PAN-2", "why": "late"}, true)    // done
+	e.tool("update_issue", map[string]any{"issue": "PAN-1", "status": "done"}, true) // not a field
+	ck := i.Checks[0]
+	e.tool("edit_check", map[string]any{"issue": "PAN-1", "check": ck.ID, "text": "Reworded"}, false)
+	if c := e.issue("PAN-1").Checks[0]; c.Text != "Reworded" {
+		t.Fatalf("%+v", c)
+	}
+	e.tool("set_checks", map[string]any{"issue": "PAN-1", "done": []int64{ck.ID}}, false)
+	e.tool("edit_check", map[string]any{"issue": "PAN-1", "check": ck.ID, "remove": true}, true) // passes already
+	e.tool("edit_check", map[string]any{"issue": "PAN-1", "check": ck.ID, "text": " "}, true)
+	e.tool("set_checks", map[string]any{"issue": "PAN-1", "open": []int64{ck.ID}}, false)
+	e.tool("edit_check", map[string]any{"issue": "PAN-1", "check": ck.ID, "remove": true}, false)
+	if n := len(e.issue("PAN-1").Checks); n != 0 {
+		t.Fatalf("%d checks left", n)
+	}
+	e.api("PATCH", "/api/issues/PAN-1/checks/999", map[string]any{"text": "x"}, 400)
+}
+
+const e3 = `| id | E3 |
+| --- | --- |
+| title | Scenario runner and automatic gates |
+| topic | guards |
+| status | todo |
+| needs | E1 |
+
+## Goal
+
+Headless scenarios for guard behaviour.
+
+## Read first
+
+- ` + "`docs/proposals/enemy-behaviour-system.md`" + ` section 8.2
+- ` + "`test/fixtures/guard_room.tscn`" + `
+
+## Done when
+
+Three scenarios, each with its calm counter-scenario: body in view alarms (body in shadow does not). The gates fail on a deliberately flickering fake brain.
+
+## Out of scope
+
+Bird's view camera.
+`
+
+func TestImportTaskFile(t *testing.T) {
+	e := setup(t)
+	post := func(text string) map[string]any {
+		return e.api("POST", "/api/import", map[string]any{"key": "pan", "name": "Pantry", "text": text, "source": "tasks/items/e3.md"}, 200)
+	}
+	res := post(e3)
+	if res["issues"] != 1.0 || res["links"] != nil && res["links"] != 0.0 {
+		t.Fatalf("%v", res)
+	}
+	if w, _ := res["warnings"].([]any); len(w) != 1 || !strings.Contains(w[0].(string), "needs E1") {
+		t.Fatalf("E1 is not imported yet: %v", res["warnings"])
+	}
+	st, _ := e.app.state()
+	var got *Issue
+	for _, i := range st.Issues {
+		if i.Title == "Scenario runner and automatic gates" {
+			got = i
+		}
+	}
+	if got == nil || got.Topic != "guards" || got.Status != "ready" || len(got.Checks) != 2 || got.Source != "Task E3 tasks/items/e3.md" {
+		t.Fatalf("%+v", got)
+	}
+	for _, want := range []string{"## Goal", "## Read first", "`test/fixtures/guard_room.tscn`", "## Out of scope", "## Done when"} {
+		if !strings.Contains(got.Description, want) {
+			t.Fatalf("description lacks %q:\n%s", want, got.Description)
+		}
+	}
+	// E1 arrives, then E3 again: it gets the link and keeps an edited description.
+	e.api("PATCH", "/api/issues/"+got.ID, map[string]string{"description": "mine"}, 200)
+	e1 := "| id | E1 |\n| --- | --- |\n| title | Guard brain |\n\n## Goal\n\nBrain.\n\n## Done when\n\n- It thinks\n- It acts\n"
+	if res := post(e1); res["issues"] != 1.0 {
+		t.Fatalf("%v", res)
+	}
+	res = post(e3)
+	if res["links"] != 1.0 || res["issues"] != 0.0 {
+		t.Fatalf("%v", res)
+	}
+	if i := e.issue(got.ID); i.Description != "mine" || len(i.BlockedBy) != 1 {
+		t.Fatalf("%+v", i)
+	}
+	if res := post(e1); res["skipped"] != 1.0 || res["issues"] != 0.0 {
+		t.Fatalf("a repeat adds nothing: %v", res)
+	}
+	st, _ = e.app.state()
+	for _, i := range st.Issues {
+		if i.Title == "Guard brain" && len(i.Checks) != 2 {
+			t.Fatalf("bullets become checks: %+v", i.Checks)
+		}
+	}
+}

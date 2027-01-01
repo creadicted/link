@@ -236,3 +236,11 @@ a.tl-row:hover .tl-name,a.tl-row:hover{background:var(--tl-hover)}
 .search-more{padding:8px 12px}
 .search-hits.rows>*{margin:0}
 .search-hits.rows>*+*::before{left:0;right:0}
+
+.md{display:flex;flex-direction:column;gap:10px;max-width:72ch;overflow-wrap:anywhere;color:var(--text-2);font-size:15px;line-height:1.55}
+.md-h{font-size:16px;font-weight:600;color:var(--text);margin-top:6px}
+.md code{font:13px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--well);border-radius:4px;padding:1px 5px}
+.md pre.code code{background:none;padding:0}
+.md a{color:inherit;text-decoration:underline}
+.md-list{padding-left:20px;display:flex;flex-direction:column;gap:4px}.md ul.md-list{list-style:disc}.md ol.md-list{list-style:decimal}
+.md-task{list-style:none;margin-left:-20px;display:flex;gap:8px;align-items:baseline}

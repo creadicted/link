@@ -306,7 +306,9 @@ type Issue struct {
 	Num          int       `json:"num"`
 	Title        string    `json:"title"`
 	Why          string    `json:"why,omitempty"`
-	Status       string    `json:"status"`
+	Description  string    `json:"description,omitempty"` // markdown body: goal, read first, out of scope
+	Topic        string    `json:"topic,omitempty"`
+	Status      string    `json:"status"`
 	Milestone    int64     `json:"milestoneId,omitempty"`
 	MilestoneStr string    `json:"milestone,omitempty"`
 	Priority     string    `json:"priority"`
@@ -387,14 +389,14 @@ func load(tx *sql.Tx) (*State, error) {
 	}
 	s.Issues, e = rows(tx, func(r *sql.Rows) (*Issue, error) {
 		i, opts := &Issue{}, ""
-		err := r.Scan(&i.ID, &i.Project, &i.Num, &i.Title, &i.Why, &i.Status, &i.Milestone, &i.MilestoneStr, &i.Priority, &i.Agent,
+		err := r.Scan(&i.ID, &i.Project, &i.Num, &i.Title, &i.Why, &i.Description, &i.Topic, &i.Status, &i.Milestone, &i.MilestoneStr, &i.Priority, &i.Agent,
 			&i.Week, &i.Source, &i.AskKind, &i.Ask, &i.AskContext, &opts, &i.Changed, &i.ChangedAt, &i.Cost, &i.StartedAt, &i.FinishedAt, &i.Created)
 		if err == nil {
 			err = json.Unmarshal([]byte(opts), &i.AskOptions)
 		}
 		s.byID[i.ID] = i
 		return i, err
-	}, `SELECT i.id, i.project, i.num, i.title, i.why, i.status, coalesce(i.milestone, 0), coalesce(m.name, ''), i.priority, i.agent,
+	}, `SELECT i.id, i.project, i.num, i.title, i.why, i.description, i.topic, i.status, coalesce(i.milestone, 0), coalesce(m.name, ''), i.priority, i.agent,
 		i.week, i.source, i.ask_kind, i.ask, i.ask_context, i.ask_options, i.changed, i.changed_at,
 		coalesce((SELECT sum(usd) FROM costs c WHERE c.issue = i.id), 0),
 		coalesce((SELECT min(at) FROM log l WHERE l.issue = i.id AND l.text = 'Started work.'), 0),
@@ -562,10 +564,15 @@ func (t *Tx) addProject(p Project) error {
 	return nil
 }
 
+// descMax caps an issue's markdown description, in characters.
+const descMax = 20000
+
 type NewIssue struct {
 	Project   string   `json:"project"`
 	Title     string   `json:"title"`
 	Why       string   `json:"why"`
+	Desc      string   `json:"description"`
+	Topic     string   `json:"topic"`
 	Milestone string   `json:"milestone"`
 	Priority  string   `json:"priority"`
 	Checks    []string `json:"checks"`
@@ -616,8 +623,8 @@ func (t *Tx) addIssue(n NewIssue, num int, ms int64, who string) (string, error)
 		status, text = "inbox", "Proposed this issue."
 	}
 	id := fmt.Sprintf("%s-%d", n.Project, num)
-	t.exec(`INSERT INTO issues (id, project, num, title, why, status, milestone, priority, source, created) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		id, n.Project, num, title, clean(n.Why, 4000), status, null(ms), n.Priority, clean(n.Source, 200), t.at)
+	t.exec(`INSERT INTO issues (id, project, num, title, why, description, topic, status, milestone, priority, source, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		id, n.Project, num, title, clean(n.Why, 4000), clean(n.Desc, descMax), clean(n.Topic, 60), status, null(ms), n.Priority, clean(n.Source, 200), t.at)
 	for _, c := range n.Checks {
 		if c = clean(c, 300); c != "" {
 			t.exec(`INSERT INTO checks (issue, text) VALUES (?,?)`, id, c)
@@ -881,6 +888,71 @@ func (a *App) setChecks(id, who string, done, open []int64, add []string) error 
 				t.exec(`INSERT INTO checks (issue, text) VALUES (?,?)`, i.ID, c)
 			}
 		}
+		return nil
+	})
+}
+
+// IssueText is the text of an issue an agent may change. A nil field stays as
+// it is. Status, priority, milestone and the week are the person's.
+type IssueText struct {
+	Title, Why, Description, Topic *string
+}
+
+// updateIssue lets an agent fix the words of an issue that is still open.
+func (a *App) updateIssue(id, who string, in IssueText) error {
+	return a.act(id, func(t *Tx, i *Issue) error {
+		if i.Status == "done" || i.Status == "dropped" {
+			return conflict("%s is %s.", i.ID, i.Status)
+		}
+		var changed []string
+		for _, f := range []struct {
+			name, col string
+			val       *string
+			max       int
+		}{{"title", "title", in.Title, 200}, {"why", "why", in.Why, 4000}, {"description", "description", in.Description, descMax}, {"topic", "topic", in.Topic, 60}} {
+			if f.val == nil {
+				continue
+			}
+			v := clean(*f.val, f.max)
+			if v == "" && f.name == "title" {
+				return bad("The title cannot be empty.")
+			}
+			t.exec(`UPDATE issues SET `+f.col+` = ? WHERE id = ?`, v, i.ID)
+			changed = append(changed, f.name)
+		}
+		if len(changed) == 0 {
+			return bad("Give at least one of title, why, description or topic.")
+		}
+		t.log(i.ID, who, "Edited "+strings.Join(changed, ", ")+".")
+		return nil
+	})
+}
+
+// editCheck changes the text of a check, or removes it when remove is set and
+// it has not passed yet.
+func (a *App) editCheck(id, who string, check int64, text string, remove bool) error {
+	return a.act(id, func(t *Tx, i *Issue) error {
+		if i.Status == "done" || i.Status == "dropped" {
+			return conflict("%s is %s.", i.ID, i.Status)
+		}
+		k := slices.IndexFunc(i.Checks, func(x Check) bool { return x.ID == check })
+		if k < 0 {
+			return bad("%s has no check with id %d.", i.ID, check)
+		}
+		c := i.Checks[k]
+		if remove {
+			if c.Done {
+				return conflict("That check already passes. Untick it first.")
+			}
+			t.exec(`DELETE FROM checks WHERE id = ?`, c.ID)
+			t.log(i.ID, who, "Removed check: "+c.Text)
+			return nil
+		}
+		if text = clean(text, 300); text == "" {
+			return bad("The check cannot be empty.")
+		}
+		t.exec(`UPDATE checks SET text = ? WHERE id = ?`, text, c.ID)
+		t.log(i.ID, who, "Changed check: "+c.Text+" to: "+text)
 		return nil
 	})
 }
@@ -1393,7 +1465,7 @@ func otlpLogs(body io.Reader) ([]Request, error) {
 
 const instructions = `Link holds the person's issues. Work like this:
 1. Call next_issue to see what is ready, best first, with the reasons. Pass after=<the issue you just finished> to continue related work, or max_checks for a quick task. Or use the issue the person named. Then call start_issue before you change anything.
-2. Work until every "done when" check passes. Tick checks with set_checks as they pass, only after you verified them.
+2. Work until every "done when" check passes. Tick checks with set_checks as they pass, only after you verified them. If the description or a check is wrong or thin, fix it with update_issue or edit_check.
 3. When a choice is the person's to make, call ask_user, then wait_for_answer. If no answer has come after a few waits, stop. The issue comes back through next_issue once they answered.
 4. When you find other work, do not start it. Call propose_issue. It waits in the person's Inbox.
 5. As you verify things, call record_test for each suite or check you ran: its name, the command and a one-line result. Keep it an overview, never paste logs.
@@ -1459,6 +1531,35 @@ func (a *App) mcpServer() *mcp.Server {
 	}
 	tool(a, s, "set_checks", "Tick, untick or add the checks that say when an issue is finished.", false, func(_ context.Context, in checksIn) (any, error) {
 		if err := a.setChecks(in.Issue, in.name(), in.Done, in.Open, in.Add); err != nil {
+			return nil, err
+		}
+		return a.withLog(in.Issue)
+	})
+
+	type updateIn struct {
+		issueArg
+		agentArg
+		Title       *string `json:"title,omitempty" jsonschema:"new title"`
+		Why         *string `json:"why,omitempty" jsonschema:"new short summary, one or two sentences"`
+		Description *string `json:"description,omitempty" jsonschema:"new full body in markdown (goal, read first, out of scope). Replaces the old one"`
+		Topic       *string `json:"topic,omitempty" jsonschema:"new topic label, such as guards"`
+	}
+	tool(a, s, "update_issue", "Fix the words of an open issue: title, why, description or topic. Only fields you pass change. Status, priority and milestone are the person's.", false, func(_ context.Context, in updateIn) (any, error) {
+		if err := a.updateIssue(in.Issue, in.name(), IssueText{in.Title, in.Why, in.Description, in.Topic}); err != nil {
+			return nil, err
+		}
+		return a.withLog(in.Issue)
+	})
+
+	type editCheckIn struct {
+		issueArg
+		agentArg
+		Check  int64  `json:"check" jsonschema:"id of the check"`
+		Text   string `json:"text,omitempty" jsonschema:"the new wording"`
+		Remove bool   `json:"remove,omitempty" jsonschema:"true to delete the check. Only a check that does not pass yet"`
+	}
+	tool(a, s, "edit_check", "Reword or remove one check of an open issue.", false, func(_ context.Context, in editCheckIn) (any, error) {
+		if err := a.editCheck(in.Issue, in.name(), in.Check, in.Text, in.Remove); err != nil {
 			return nil, err
 		}
 		return a.withLog(in.Issue)
@@ -1538,6 +1639,7 @@ func (a *App) mcpServer() *mcp.Server {
 		Project   string   `json:"project" jsonschema:"project key or name"`
 		Title     string   `json:"title" jsonschema:"short, starts with a verb"`
 		Why       string   `json:"why" jsonschema:"why it matters, in one or two sentences"`
+		Desc      string   `json:"description,omitempty" jsonschema:"the full task body in markdown: goal, files to read first, what is out of scope"`
 		Milestone string   `json:"milestone,omitempty" jsonschema:"name of an existing milestone, if one fits"`
 		Priority  string   `json:"priority,omitempty" jsonschema:"High, Medium or Low"`
 		Checks    []string `json:"checks,omitempty" jsonschema:"how to tell that it is finished"`
@@ -1548,7 +1650,7 @@ func (a *App) mcpServer() *mcp.Server {
 		if in.FoundIn != "" {
 			src += " while working on " + clean(in.FoundIn, 20)
 		}
-		id, err := a.addIssue(NewIssue{Project: in.Project, Title: in.Title, Why: in.Why, Milestone: in.Milestone,
+		id, err := a.addIssue(NewIssue{Project: in.Project, Title: in.Title, Why: in.Why, Desc: in.Desc, Milestone: in.Milestone,
 			Priority: in.Priority, Checks: in.Checks, Inbox: true, Source: src}, in.name())
 		return map[string]any{"id": id, "status": "inbox"}, err
 	})
@@ -1634,8 +1736,12 @@ func (a *App) handler() http.Handler {
 	post(m, "POST /api/projects", func(_ *http.Request, in Project) (any, error) { return ok(a.addProject(in)) })
 	post(m, "POST /api/import", func(_ *http.Request, in struct {
 		Project
-		Text string `json:"text"`
+		Text   string `json:"text"`
+		Source string `json:"source"` // path of a task file, kept as a back-reference
 	}) (any, error) {
+		if isTaskFile(in.Text) {
+			return a.importTask(in.Project, in.Text, clean(in.Source, 150))
+		}
 		return a.importMD(in.Project, in.Text)
 	})
 	post(m, "PATCH /api/projects/{key}", func(r *http.Request, in map[string]string) (any, error) {
@@ -1713,7 +1819,7 @@ func (a *App) handler() http.Handler {
 			if len(in) == 0 {
 				return nil
 			}
-			return t.patch("issues", "id", i.ID, in, map[string]string{"title": "title", "why": "why", "priority": "priority"})
+			return t.patch("issues", "id", i.ID, in, map[string]string{"title": "title", "why": "why", "description": "description", "topic": "topic", "priority": "priority"})
 		}))
 	})
 	type textIn struct {
@@ -1743,6 +1849,13 @@ func (a *App) handler() http.Handler {
 		Add        []string
 	}) (any, error) {
 		return ok(a.setChecks(r.PathValue("id"), you, in.Done, in.Open, in.Add))
+	})
+	post(m, "PATCH /api/issues/{id}/checks/{check}", func(r *http.Request, in struct {
+		Text   string `json:"text"`
+		Remove bool   `json:"remove"`
+	}) (any, error) {
+		c, _ := strconv.ParseInt(r.PathValue("check"), 10, 64)
+		return ok(a.editCheck(r.PathValue("id"), you, c, in.Text, in.Remove))
 	})
 	post(m, "POST /api/issues/{id}/steps", func(r *http.Request, in struct {
 		Done, Open []int64
@@ -1794,7 +1907,13 @@ func (t *Tx) patch(table, key string, id any, in, cols map[string]string) error 
 		if !known {
 			return bad("%q cannot be changed.", k)
 		}
-		if v = clean(v, 4000); v == "" && (k == "name" || k == "title") {
+		limit := 4000
+		if k == "description" {
+			limit = descMax
+		} else if k == "topic" {
+			limit = 60
+		}
+		if v = clean(v, limit); v == "" && (k == "name" || k == "title") {
 			return bad("The %s cannot be empty.", k)
 		}
 		t.exec(`UPDATE `+table+` SET `+col+` = ? WHERE `+key+` = ?`, v, id)

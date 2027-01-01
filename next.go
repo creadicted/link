@@ -177,7 +177,7 @@ func (s *State) propose(q NextQuery) ([]Proposal, Skipped, error) {
 		}
 		open := openChecks(i)
 		var missing []string
-		if strings.TrimSpace(i.Why) == "" {
+		if strings.TrimSpace(i.Why) == "" && strings.TrimSpace(i.Description) == "" {
 			missing = append(missing, "description")
 		}
 		if len(i.Checks) == 0 {

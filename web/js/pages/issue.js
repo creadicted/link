@@ -4,6 +4,7 @@ import {call, take, peek} from '../lib/api.js';
 import {NAMES, get, proj, milestones, blocked, usd, passed, tests, steps, testsPassed, stepsDone} from '../lib/model.js';
 import {btn, ghost, st, ring, pri, input, select, addRow, edit, toggleEdit, timeline, crumbProject, empty} from '../ui/parts.js';
 import {hero, finish} from '../ui/hero.js';
+import {markdown} from '../lib/markdown.js';
 
 function checklist(i) {
   const list = i.checks || [];
@@ -67,6 +68,7 @@ function props(i) {
     h('dt', {}, 'Priority'), h('dd', {}, pri(i), select('f-pr', 'Priority', [['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']], i.priority, v => save({priority: v}))),
     h('dt', {}, 'Milestone'), h('dd', {}, icon('milestone'), select('f-ms', 'Milestone', [['', 'None']].concat(milestones(p.key).map(m => [m.name, m.name])), i.milestone || '', v => save({milestone: v}))),
     h('dt', {}, 'Plan'), h('dd', {}, h('label', {}, icon('calendar'), h('input', {type: 'checkbox', checked: i.week, onchange: e => save({week: String(e.target.checked)})}), 'This week')),
+    i.topic ? h('dt', {}, 'Topic') : null, i.topic ? h('dd', {}, icon('tag'), i.topic) : null,
     h('dt', {}, 'Agent'), h('dd', {}, icon('bot'), i.agent || 'None yet'),
     h('dt', {}, 'Cost'), h('dd.num', {}, icon('coins'), i.costUsd ? usd(i.costUsd) : 'None yet'));
 }
@@ -80,8 +82,9 @@ export function i(id) {
     x.status === 'ready' || x.status === 'running' ? btn('Mark as done', () => finish(x), false, 'check') : null);
   return {top, body: [h('div.two', {},
     h('div.stack.w', {},
-      store.editing === id ? edit(id, 'issues/' + id, [['title', 'Title'], ['why', 'Why it matters', 4]], x) :
+      store.editing === id ? edit(id, 'issues/' + id, [['title', 'Title'], ['why', 'Why it matters', 4], ['description', 'Description (markdown)', 12], ['topic', 'Topic']], x) :
         h('header.stack', {}, h('div.between', {style: 'align-items:flex-start'}, h('h1.title', {}, x.title), ghost('Edit issue', 'pencil', () => toggleEdit(id))), x.why ? h('p.t2.long-text', {style: 'font-size:16px'}, x.why) : null),
+      store.editing === id || !x.description ? null : h('section.stack', {}, h('h2.h', {}, 'Description'), markdown(x.description)),
       bright,
       x.status === 'inbox' ? h('div.row', {}, btn('Accept as ready', () => call('POST', 'issues/' + id + '/accept', {}, 'Accepted.'), true), btn('Drop', () => call('POST', 'issues/' + id + '/drop', {}, 'Dropped.'))) : null,
       blocked(x) ? h('p.card.note', {}, 'Becomes ready when ' + x.openBlockers.join(' and ') + (x.openBlockers.length > 1 ? ' are done.' : ' is done.')) : null,

@@ -19,7 +19,7 @@ function topBar(key, tab) {
 // search: finds any issue of the project (all statuses) by id, title or description. Enter opens the first hit, Escape clears.
 function search(key) {
   const id = 'q-' + key, q = (store.drafts[id] || '').trim().toLowerCase();
-  const hits = q ? store.S.issues.filter(i => i.project === key && (i.id.toLowerCase().includes(q) || i.title.toLowerCase().includes(q) || (i.why || '').toLowerCase().includes(q))) : [];
+  const hits = q ? store.S.issues.filter(i => i.project === key && (i.id.toLowerCase().includes(q) || i.title.toLowerCase().includes(q) || (i.why || '').toLowerCase().includes(q) || (i.description || '').toLowerCase().includes(q) || (i.topic || '').toLowerCase().includes(q))) : [];
   const clear = () => { delete store.drafts[id]; hooks.render(); };
   const go = i => { delete store.drafts[id]; location.hash = '#/i/' + i.id; };
   return h('div.search', {},

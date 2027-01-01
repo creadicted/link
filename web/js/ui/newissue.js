@@ -6,7 +6,7 @@ import {call, say, take, peek} from '../lib/api.js';
 import {milestones} from '../lib/model.js';
 import {input, select, btn} from './parts.js';
 
-const FIELDS = ['ni-title', 'ni-why', 'ni-checks'];
+const FIELDS = ['ni-title', 'ni-why', 'ni-desc', 'ni-checks'];
 
 export function openNewIssue(project, milestone) {
   store.modal = {project, milestone: milestone || '', priority: 'Medium', open: false};
@@ -18,7 +18,7 @@ function close() { FIELDS.forEach(k => delete store.drafts[k]); store.modal = nu
 function save() {
   const m = store.modal, title = peek('ni-title');
   if (!title) { say('Give the issue a title.'); store.focus = 'ni-title'; hooks.render(); return; }
-  const body = {project: m.project, title, why: peek('ni-why'), milestone: m.milestone, priority: m.priority,
+  const body = {project: m.project, title, why: peek('ni-why'), description: peek('ni-desc'), milestone: m.milestone, priority: m.priority,
     checks: peek('ni-checks').split('\n').map(x => x.trim()).filter(Boolean)};
   call('POST', 'issues', body, j => {
     const open = m.open;
@@ -41,6 +41,7 @@ export function newIssueModal() {
       h('div.between', {}, h('h2.h', {}, 'New issue'), h('button.ghost', {type: 'button', 'aria-label': 'Close', title: 'Close', onclick: close}, icon('x'))),
       input('ni-title', 'Title'),
       input('ni-why', 'Why it matters, what to do', {area: 4}),
+      input('ni-desc', 'Description in markdown: goal, read first, out of scope', {area: 6}),
       h('div.ni-grid', {},
         row('Project', select('ni-project', 'Project', S.projects.map(p => [p.key, p.name]), m.project, v => { m.project = v; m.milestone = ''; hooks.render(); })),
         row('Milestone', select('ni-ms', 'Milestone', [['', 'No milestone']].concat(ms.map(x => [x.name, x.name])), m.milestone, v => { m.milestone = v; })),

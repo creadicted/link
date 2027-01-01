@@ -81,6 +81,10 @@ CREATE TABLE IF NOT EXISTS costs (
 CREATE INDEX IF NOT EXISTS costs_issue ON costs(issue);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 `),
+	sqlStep("issue description and topic", `
+ALTER TABLE issues ADD COLUMN description TEXT NOT NULL DEFAULT '';
+ALTER TABLE issues ADD COLUMN topic TEXT NOT NULL DEFAULT '';
+`),
 }
 
 // rebuild replaces a table with a new definition and keeps its rows. ddl must

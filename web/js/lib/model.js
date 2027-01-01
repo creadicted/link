@@ -15,7 +15,7 @@ export const blocked = i => i.status === 'ready' && (i.openBlockers || []).lengt
 // What a ready, unblocked issue still lacks before an agent can start it: same rule as next.go.
 export function missing(i) {
   if (i.status !== 'ready' || blocked(i)) return [];
-  return [!(i.why || '').trim() && 'description', !(i.checks || []).length && 'checks'].filter(Boolean);
+  return [!(i.why || '').trim() && !(i.description || '').trim() && 'description', !(i.checks || []).length && 'checks'].filter(Boolean);
 }
 export const unrefined = i => missing(i).length > 0;
 export const live = i => i.status !== 'inbox' && i.status !== 'dropped';
