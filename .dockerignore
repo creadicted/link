@@ -1,0 +1,7 @@
+.git
+.github
+.idea
+*.exe
+*.db*
+Dockerfile
+.dockerignore
