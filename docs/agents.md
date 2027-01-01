@@ -2,7 +2,7 @@
 
 Open **Connect agent** in Link. It shows both snippets with the right port, and when Link last heard from each.
 
-![Connect agent](/screenshots/16-connect-agent.png)
+<Shot name="16-connect-agent" alt="Connect agent" />
 
 1. `~/.jetbrains/mcp/mcp.json` gives agents the Link tools (MCP at `/mcp`).
 2. `~/.claude/settings.json` makes Claude Code report its cost and which session works on which issue.

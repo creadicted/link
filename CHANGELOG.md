@@ -7,6 +7,7 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 ### Added
 - Light scheme. Follows the system, with a toggle in the rail; the pick is kept in the browser.
 - Playwright tests (`e2e/`) that tour the app and save screenshots.
+- Docs screenshots exist in dark and light; the site shows the one that matches its colour switch.
 - VitePress documentation (`docs/`) published to GitHub Pages by the `docs` workflow.
 
 ## [0.1.0] - 2027-01-01

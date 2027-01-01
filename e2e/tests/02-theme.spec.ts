@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test'
-import { shot } from '../helpers/shot'
 
 // Runs after 01-tour, which seeds the data.
 test('light scheme', async ({ page }) => {
@@ -10,7 +9,6 @@ test('light scheme', async ({ page }) => {
   await page.getByRole('button', { name: 'Light mode' }).click()
   await expect(html).toHaveAttribute('data-theme', 'light')
   await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible()
-  await shot(page, '17-light-catch-up')
 
   // The pick survives a reload.
   await page.reload()
@@ -18,7 +16,6 @@ test('light scheme', async ({ page }) => {
 
   await page.goto('/#/p/PAN/board')
   await expect(page.getByRole('navigation', { name: 'Project', exact: true })).toBeVisible()
-  await shot(page, '18-light-board')
 
   await page.getByRole('button', { name: 'Dark mode' }).click()
   await expect(html).toHaveAttribute('data-theme', 'dark')

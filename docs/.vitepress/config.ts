@@ -6,7 +6,6 @@ export default defineConfig({
   description: 'A small issue tracker for one person and their coding agents',
   base: process.env.DOCS_BASE ?? '/link/',
   cleanUrls: true,
-  appearance: 'dark',
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/getting-started' },

@@ -6,7 +6,7 @@ Add a project, import its plan, connect an agent, and work through what needs yo
 
 Open **Projects** and add one, or paste a `tasks.md` to import it.
 
-![Projects](/screenshots/03-projects.png)
+<Shot name="03-projects" alt="Projects" />
 
 Headings become milestones, checkboxes become issues, nested checkboxes become checks. `[x]` is done, `[ ]` is ready, `[?]` is ready for review. Re-importing never duplicates: issues are matched by title and only get what they miss.
 
@@ -34,6 +34,4 @@ Whatever needs you shows first: [Catch up and inbox](/catch-up).
 
 Link follows your system setting. Use **Light mode** / **Dark mode** at the bottom of the left rail to switch; the choice is remembered in your browser.
 
-![Light scheme](/screenshots/17-light-catch-up.png)
-
-![Light board](/screenshots/18-light-board.png)
+This documentation follows the same idea: use the sun/moon switch in the top bar and every screenshot changes with it.

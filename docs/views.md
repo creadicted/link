@@ -2,20 +2,20 @@
 
 ## Running now
 
-![Running](/screenshots/12-running.png)
+<Shot name="12-running" alt="Running" />
 
 ## This week
 
 Issues you marked for this week.
 
-![This week](/screenshots/13-this-week.png)
+<Shot name="13-this-week" alt="This week" />
 
 ## Up next
 
-![Up next](/screenshots/14-up-next.png)
+<Shot name="14-up-next" alt="Up next" />
 
 ## Plan
 
 Milestones across projects.
 
-![Plan](/screenshots/15-plan.png)
+<Shot name="15-plan" alt="Plan" />

@@ -9,7 +9,7 @@ hero:
     - { theme: alt, text: Install, link: /install }
 ---
 
-![Catch up screen](/screenshots/01-catch-up.png)
+<Shot name="01-catch-up" alt="Catch up screen" />
 
 ::: tip These screenshots are generated
 Every image in this documentation is taken by the Playwright tests in `e2e/` against a real Link server with sample data, and the site is rebuilt on every push to `main`. The screens cannot drift from the app.
