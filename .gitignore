@@ -1,0 +1,8 @@
+link.exe
+link
+lt.exe
+*.test.exe
+*.db
+*.db-wal
+*.db-shm
+.idea/
