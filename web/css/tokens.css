@@ -6,14 +6,38 @@
    lime = needs you, sky = next up, blue = running, green = done. */
 :root{
   color-scheme:dark;
+  --wash:255 255 255;
   --ground:#08090A; --panel:#0E0F10; --card-top:#1A1B1E; --card-end:#131416; --well:#0B0C0D;
-  --hair:rgba(255,255,255,.07); --edge:rgba(255,255,255,.11); --edge-hi:rgba(255,255,255,.2);
-  --fill:rgba(255,255,255,.05); --fill-hi:rgba(255,255,255,.09);
+  --hair:rgb(var(--wash)/.07); --edge:rgb(var(--wash)/.11); --edge-hi:rgb(var(--wash)/.2);
+  --fill:rgb(var(--wash)/.05); --fill-hi:rgb(var(--wash)/.09);
   --text:#F7F8F8; --text-2:#B4B7BD; --text-3:#8B9098; --ink:#08090A;
   --lime:#E4F222; --lime-deep:#CBD91A; --lime-ink:#4A4F06;
   --blue:#8E9BFF; --blue-fill:rgba(142,155,255,.15); --green:#5BD09A; --sky:#DCE6FF; --sky-deep:#C6D4FA; --amber:#F5B454;
   --p-teal:#3FD0C2; --p-coral:#FF8A6B; --p-violet:#B69CFF; --p-sky:#63B8FF; --p-amber:#F5B454; --p-pink:#FF8FC0;
+  --lime-text:var(--lime); --ok-fill:rgba(91,208,154,.15); --bad-fill:rgba(245,180,84,.15); --q-fill:rgba(228,242,34,.14);
+  --btn-a:#242528; --btn-b:#1A1B1D; --btn-ha:#2B2D30; --btn-hb:#202124;
+  --main-a:#FFFFFF; --main-b:#DDDFE2; --main-hi:#fff; --main-fg:#08090A;
+  --tab-a:#2A2C2F; --tab-b:#1F2023; --raise-a:#26282B; --raise-b:#1A1B1E;
+  --tile-base:#101113; --menu:#17181A; --tl-name:#16171A; --tl-hover:#1D1E22; --chip-new:#CDD3FF;
   --r-s:8px; --r-m:12px; --r-l:16px;
-  --lift:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.5),0 12px 28px -16px rgba(0,0,0,.9);
+  --lift:inset 0 1px 0 rgb(var(--wash)/.06),0 1px 2px rgba(0,0,0,.5),0 12px 28px -16px rgba(0,0,0,.9);
   --ease:cubic-bezier(.2,.8,.2,1);
+}
+
+/* Light scheme: follows the system until the person picks one (js/lib/theme.js). */
+:root[data-theme=light]{
+  color-scheme:light;
+  --wash:0 0 0;
+  --ground:#EEF0F3; --panel:#FFFFFF; --card-top:#FFFFFF; --card-end:#F8F9FA; --well:#F1F2F5;
+  --hair:rgba(10,12,16,.08); --edge:rgba(10,12,16,.13); --edge-hi:rgba(10,12,16,.26);
+  --fill:rgba(10,12,16,.04); --fill-hi:rgba(10,12,16,.08);
+  --text:#0E1013; --text-2:#444A53; --text-3:#646A74;
+  --lime-text:#646E00; --lime-deep:#C3D116;
+  --blue:#4454D6; --blue-fill:rgba(68,84,214,.13); --green:#17895A; --amber:#A96A0A;
+  --ok-fill:rgba(23,137,90,.13); --bad-fill:rgba(169,106,10,.13); --q-fill:rgba(100,110,0,.13);
+  --btn-a:#FFFFFF; --btn-b:#F3F4F6; --btn-ha:#FFFFFF; --btn-hb:#E9EBEE;
+  --main-a:#2B2E34; --main-b:#0E1013; --main-hi:#2B2E34; --main-fg:#FFFFFF;
+  --tab-a:#FFFFFF; --tab-b:#F3F4F6; --raise-a:#FFFFFF; --raise-b:#F3F4F6;
+  --tile-base:#FFFFFF; --menu:#FFFFFF; --tl-name:#FFFFFF; --tl-hover:#F1F2F5; --chip-new:#3340B5;
+  --lift:inset 0 1px 0 rgba(255,255,255,.8),0 1px 2px rgba(10,12,16,.08),0 12px 28px -18px rgba(10,12,16,.25);
 }

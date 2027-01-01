@@ -38,7 +38,7 @@ All Go code in `main.go`, split by `// ---- section` comments: database, state, 
 Design brief and reference: `ref/link-design/DESIGN.md` and `reference.html`. Rules that matter when editing `web/`:
 
 - CSP forbids inline script and style. `h()` sets `style` through the CSSOM (`el.style.cssText`), which is allowed. Use classes, or custom properties like `--v`, for dynamic values.
-- Colour values live only in `css/tokens.css`. Lime means "needs you", pale blue "next up", blue "running", green "done".
+- Colour values live only in `css/tokens.css`, in a dark block and a `:root[data-theme=light]` block. Use tokens (`--wash` for white/black overlays), never raw colours, so both schemes work. `js/theme-boot.js` sets the scheme before paint; `lib/theme.js` toggles it. Lime means "needs you", pale blue "next up", blue "running", green "done".
 - One bright card (`.hero`) per screen at most. `ui/hero.js` builds it; it only plays its entrance when the issue shown changes (`store.heroSeen`).
 - `render()` rebuilds the page on every live update. Field text lives in `store.drafts` and fields need a stable `id`; open add rows and edit forms live in `store.adding` and `store.editing`, never in the DOM.
 - Pages return `{top, body, wide}`. Add a page in `pages/` and register it in `pages/index.js`.

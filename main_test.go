@@ -258,7 +258,8 @@ func TestWebFiles(t *testing.T) {
 	if c := res.Header.Get("Content-Security-Policy"); strings.Contains(c, "unsafe-inline") || !strings.Contains(c, "script-src 'self'") || !strings.Contains(c, "font-src 'self'") {
 		t.Fatal(c)
 	}
-	if strings.Contains(index, "<style") || regexp.MustCompile(`<script(\s[^>]*)?>`).FindString(index) != `<script type="module" src="/js/app.js">` {
+	scripts := regexp.MustCompile(`<script(\s[^>]*)?>`).FindAllString(index, -1)
+	if strings.Contains(index, "<style") || len(scripts) != 2 || scripts[0] != `<script src="/js/theme-boot.js">` || scripts[1] != `<script type="module" src="/js/app.js">` {
 		t.Fatal("index.html must not hold inline script or style")
 	}
 	// Every file the page loads must exist: stylesheets, the script, and each module it imports.
