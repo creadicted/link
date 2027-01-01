@@ -2,7 +2,7 @@
 // the pieces they share in ui/, and everything that is not DOM in lib/.
 import {h, icon} from './lib/dom.js';
 import {store, hooks} from './lib/store.js';
-import {has, of} from './lib/model.js';
+import {has, of, unrefined} from './lib/model.js';
 import {tile} from './ui/parts.js';
 import {pages} from './pages/index.js';
 import {theme, toggleTheme} from './lib/theme.js';
@@ -23,7 +23,7 @@ function rail(r) {
       const open = of(p.key).filter(i => i.status !== 'done').length;
       return h('a', {href: '#/p/' + p.key, 'aria-current': cur === 'p/' + p.key ? 'page' : null}, tile(p.key), h('span.name', {}, p.name), h('span.small.t3.num', {}, open));
     })) : null,
-    h('nav.nav', {'aria-label': 'Views'}, h('p', {}, 'Views'), item('v/week', 'calendar', 'This week'), item('v/running', 'zap', 'Running now'), item('v/next', 'list-checks', 'Up next')),
+    h('nav.nav', {'aria-label': 'Views'}, h('p', {}, 'Views'), item('v/week', 'calendar', 'This week'), item('v/running', 'zap', 'Running now'), item('v/next', 'list-checks', 'Up next'), item('v/refine', 'pencil', 'Needs refinement', S.issues.filter(unrefined).length)),
     h('button.conn.theme.small', {type: 'button', title: theme() === 'light' ? 'Switch to dark' : 'Switch to light', onclick: () => { toggleTheme(); render(); }}, icon(theme() === 'light' ? 'moon' : 'sun'), theme() === 'light' ? 'Dark mode' : 'Light mode'),
     h('a.conn.small', {href: '#/setup', 'aria-current': r[0] === 'setup' ? 'page' : null}, icon('plug'), 'Connect agent')];
 }

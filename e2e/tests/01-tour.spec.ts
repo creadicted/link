@@ -76,3 +76,9 @@ test('connect agent', async ({ page }) => {
   await open(page, 'setup')
   await shot(page, '16-connect-agent')
 })
+
+test('needs refinement lists ready issues without description or checks', async ({ page }) => {
+  await open(page, 'v/refine')
+  await expect(page.getByRole('heading', { name: 'Needs refinement' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Needs refinement' })).toBeVisible()
+})

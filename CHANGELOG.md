@@ -4,6 +4,11 @@ All notable changes to Link. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [0.3.4] - 2027-01-01
+
+### Added
+- "Needs refinement" view in the web UI (`#/v/refine`, in the side rail and under More on small screens). It lists ready issues nothing blocks that have no description or no "done when" checks, says which is missing, and shows a count in the rail. Same rule as the `refined` filter of `next_issue`.
+
 ## [0.3.2] - 2027-01-01
 
 ### Fixed

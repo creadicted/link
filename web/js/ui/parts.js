@@ -63,9 +63,10 @@ export function addRow(key, text, hint, send, cls) {
 }
 
 // ---- rows
-export function issueRow(i) {
+export function issueRow(i, note) {
   return h('a', {href: '#/i/' + i.id}, st(i), pri(i), h('span.id.t3.idc', {}, i.id),
     h('b.grow' + (i.status === 'done' ? '.t2' : ''), {}, i.title),
+    note || null,
     chip(label(i), i.status === 'needs' || (i.changedAt > store.S.meta.seen && i.status !== 'done' && i.status !== 'ready') ? 'new' : ''),
     i.costUsd ? h('span.num.t3', {}, usd(i.costUsd)) : null);
 }

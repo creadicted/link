@@ -12,6 +12,12 @@ export const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one +
 export const word = n => n < WORDS.length ? WORDS[n] : String(n);
 
 export const blocked = i => i.status === 'ready' && (i.openBlockers || []).length > 0;
+// What a ready, unblocked issue still lacks before an agent can start it: same rule as next.go.
+export function missing(i) {
+  if (i.status !== 'ready' || blocked(i)) return [];
+  return [!(i.why || '').trim() && 'description', !(i.checks || []).length && 'checks'].filter(Boolean);
+}
+export const unrefined = i => missing(i).length > 0;
 export const live = i => i.status !== 'inbox' && i.status !== 'dropped';
 export const has = st => i => i.status === st;
 export const get = id => store.S.issues.find(i => i.id === id);

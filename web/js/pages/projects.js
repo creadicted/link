@@ -33,5 +33,5 @@ export function projects() {
     }), adding ? null : h('button.add.mile', {type: 'button', onclick: () => { store.adding = 'np'; store.focus = 'np-name'; hooks.render(); }}, icon('plus'), 'Add application')) : null,
     adding ? addForm() : null,
     h('section.stack.phone-only', {}, h('h2.h', {}, 'More'),
-      h('div.rows', {}, [['#/v/week', 'calendar', 'This week'], ['#/v/running', 'zap', 'Running now'], ['#/v/next', 'list-checks', 'Up next'], ['#/setup', 'plug', 'Connect agent']].map(x => h('a', {href: x[0]}, icon(x[1]), h('span.grow', {}, x[2])))))]};
+      h('div.rows', {}, [['#/v/week', 'calendar', 'This week'], ['#/v/running', 'zap', 'Running now'], ['#/v/next', 'list-checks', 'Up next'], ['#/v/refine', 'pencil', 'Needs refinement'], ['#/setup', 'plug', 'Connect agent']].map(x => h('a', {href: x[0]}, icon(x[1]), h('span.grow', {}, x[2])))))]};
 }
